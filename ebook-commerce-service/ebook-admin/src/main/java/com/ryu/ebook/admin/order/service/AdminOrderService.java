@@ -5,6 +5,7 @@ import com.ryu.ebook.global.exception.ErrorCode;
 import com.ryu.ebook.member.repository.MemberRepository;
 import com.ryu.ebook.order.domain.OrderStatus;
 import com.ryu.ebook.order.domain.Orders;
+import com.ryu.ebook.order.repository.AdminOrderSearch;
 import com.ryu.ebook.order.repository.AdminOrderView;
 import com.ryu.ebook.order.repository.OrdersRepository;
 import com.ryu.ebook.order.service.RefundService;
@@ -12,7 +13,6 @@ import com.ryu.ebook.payment.domain.Payment;
 import com.ryu.ebook.payment.repository.PaymentRepository;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.EnumSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,9 +36,9 @@ public class AdminOrderService {
     public Page<AdminOrderView> search(OrderStatus status, LocalDate from, LocalDate to, String keyword, Pageable pageable) {
         LocalDate end = to == null ? LocalDate.now(clock) : to;
         LocalDate start = from == null ? end.minusDays(DEFAULT_DAYS) : from;
-        var statuses = status == null ? EnumSet.allOf(OrderStatus.class) : EnumSet.of(status);
         String normalized = keyword == null || keyword.isBlank() ? null : keyword.trim();
-        return ordersRepository.searchForAdmin(statuses, start.atStartOfDay(), end.plusDays(1).atStartOfDay(), normalized, pageable);
+        return ordersRepository.searchForAdmin(
+                new AdminOrderSearch(status, start.atStartOfDay(), end.plusDays(1).atStartOfDay(), normalized), pageable);
     }
 
     // 엔티티를 화면에 넘기지 않고 트랜잭션 안에서 DTO로 바꿉니다(open-in-view가 꺼져 있어 주문 항목 지연 로딩이 화면에서 실패함).

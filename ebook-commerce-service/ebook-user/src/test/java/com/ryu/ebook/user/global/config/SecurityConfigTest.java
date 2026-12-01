@@ -50,7 +50,7 @@ class SecurityConfigTest {
     MemberService memberService;
 
     @MockitoBean
-    com.ryu.ebook.user.ebook.service.EbookQueryService ebookQueryService;
+    com.ryu.ebook.user.home.service.HomeCatalogService homeCatalogService;
 
     @MockitoBean
     com.ryu.ebook.user.library.service.LibraryRecommendationService libraryRecommendationService;

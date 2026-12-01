@@ -46,6 +46,7 @@
 | Migration | Flyway (`spring-boot-starter-flyway`, `flyway-database-oracle`) | 서비스별 스키마에 각자 적용, `ddl-auto: validate` |
 | Security | Spring Security | 화면: 세션(Form Login), API: JWT. SecurityFilterChain 2개로 분리 |
 | Session | Spring Session + Redis 7 (ebook 서비스) | 화면 로그인 세션을 Redis에 저장. 한 계정 한 로그인 |
+| Cache | Spring Cache + Redis (ebook 회원 앱) | 메인 화면 목록, 분류. 관리자 앱이 변경 후 삭제 |
 | Validation | spring-boot-starter-validation | |
 | API 문서 | springdoc-openapi | /swagger-ui.html |
 | Test | JUnit 5, Mockito, Testcontainers(Oracle `gvenzl/oracle-free:23-slim`) | Boot 4에서는 `@MockBean` 대신 `@MockitoBean` |
@@ -134,6 +135,17 @@ DB 설계, 엔티티, 계층, 예외, 트랜잭션, 테스트, Git 등 두 서�
   Spring Security의 기본 `SessionRegistry`는 그 서버의 메모리만 보므로, Redis의 색인(회원 아이디 → 세션)을 보는 `SpringSessionBackedSessionRegistry`를 씁니다(`repository-type: indexed`).
 - 세션에는 엔티티가 아니라 `LoginMember`(ID, 아이디, 이름, 권한)만 들어갑니다. JDK 직렬화로 저장하므로 이 클래스의 필드를 바꾸면 이전 세션은 읽지 못해 다시 로그인해야 합니다.
 - Redis 주소는 `REDIS_HOST`, `REDIS_PORT` 환경 변수로 넣습니다(기본 localhost:6379). 로컬은 `docker compose up -d`가 Oracle과 함께 띄웁니다.
+
+### 캐시 (ebook 회원 앱: Redis)
+- 대상은 모든 방문자가 같은 결과를 보고 자주 읽는 조회입니다: 메인 화면의 베스트셀러와 신간(1분), 분류 목록(10분). 회원마다 다른 데이터(장바구니, 주문)는 캐시하지 않습니다.
+- 방식은 cache-aside입니다(`@Cacheable`). 캐시에 있으면 돌려주고, 없으면 DB에서 읽어 넣습니다.
+- 값은 JSON으로 저장합니다. JSON에 타입 정보를 넣는 방식은 record(final 클래스)에서 타입이 붙지 않아 읽을 때 Map으로 돌아오므로, 캐시마다 값의 타입을 직렬화기에 직접 알려 줍니다(`CacheConfig`).
+- `@Cacheable`은 프록시로 동작해 같은 클래스 안의 호출에는 적용되지 않습니다. 그래서 캐시 메서드를 별도 빈(`HomeCatalogService`, `CategoryCacheService`)에 둡니다.
+- 무효화: 관리자 앱이 전자책을 등록하거나 가격, 판매 상태를 바꾸면 메인 화면 캐시 키를 지웁니다(`CatalogCacheEvictor`). 캐시가 Redis에 있어서 다른 앱이 지울 수 있습니다. 지우는 시점은 트랜잭션 커밋 뒤입니다. 커밋 전에 지우면 그 사이의 조회가 바뀌기 전 데이터를 다시 캐시에 넣을 수 있습니다.
+- 판매 수 변화(주문, 환불)로는 지우지 않습니다. 순위가 최대 1분 늦게 반영됩니다.
+- 캐시 조회나 삭제가 Redis 오류로 실패하면 로그만 남기고 DB 조회로 넘어갑니다.
+- 키 이름은 두 앱이 함께 쓰므로 core의 `CatalogCacheNames`에 둡니다(`ebook:cache:{이름}:all`).
+- 도서관 인기 도서 추천은 아직 서버 메모리에 캐시합니다(실패 시 마지막 성공 결과로 대신하는 동작 때문).
 
 - user 앱과 admin 앱은 세션을 공유하지 않습니다. 관리자는 admin 앱에서 따로 로그인합니다.
 - 계정은 같은 MEMBER 테이블을 쓰고, admin 앱은 ROLE이 ADMIN인 회원만 로그인을 허용합니다. 일반 회원 아이디는 "없는 계정"과 똑같이 거부합니다.

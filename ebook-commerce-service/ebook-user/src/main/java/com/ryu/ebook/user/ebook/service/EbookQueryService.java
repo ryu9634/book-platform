@@ -2,8 +2,6 @@ package com.ryu.ebook.user.ebook.service;
 
 import com.ryu.ebook.bookshelf.repository.BookshelfRepository;
 import com.ryu.ebook.cart.repository.CartRepository;
-import com.ryu.ebook.category.domain.Category;
-import com.ryu.ebook.category.repository.CategoryRepository;
 import com.ryu.ebook.ebook.domain.Ebook;
 import com.ryu.ebook.ebook.domain.EbookStatus;
 import com.ryu.ebook.ebook.repository.EbookRepository;
@@ -39,7 +37,7 @@ public class EbookQueryService {
     private static final int RECOMMENDATION_MAX_SIZE = 20;
 
     private final EbookRepository ebookRepository;
-    private final CategoryRepository categoryRepository;
+    private final CategoryCacheService categoryCacheService;
     private final BookshelfRepository bookshelfRepository;
     private final CartRepository cartRepository;
 
@@ -103,7 +101,7 @@ public class EbookQueryService {
     }
 
     public List<CategoryOption> categoryOptions() {
-        return categoryRepository.findAllByOrderBySortOrderAsc().stream().map(CategoryOption::from).toList();
+        return categoryCacheService.options();
     }
 
     private List<EbookSummaryResponse> toSummaries(List<Ebook> ebooks) {
@@ -112,7 +110,7 @@ public class EbookQueryService {
     }
 
     private Map<Long, String> categoryNames() {
-        return categoryRepository.findAll().stream()
-                .collect(Collectors.toMap(Category::getId, Category::getName, (a, b) -> a));
+        return categoryCacheService.options().stream()
+                .collect(Collectors.toMap(CategoryOption::id, CategoryOption::name, (a, b) -> a));
     }
 }

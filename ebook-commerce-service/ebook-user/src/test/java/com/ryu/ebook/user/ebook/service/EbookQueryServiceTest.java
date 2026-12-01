@@ -8,7 +8,6 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.ryu.ebook.category.repository.CategoryRepository;
 import com.ryu.ebook.ebook.EbookFixture;
 import com.ryu.ebook.ebook.domain.Ebook;
 import com.ryu.ebook.ebook.domain.EbookStatus;
@@ -26,7 +25,7 @@ import org.springframework.data.domain.Pageable;
 class EbookQueryServiceTest {
 
     private final EbookRepository ebookRepository = mock(EbookRepository.class);
-    private final EbookQueryService service = new EbookQueryService(ebookRepository, mock(CategoryRepository.class),
+    private final EbookQueryService service = new EbookQueryService(ebookRepository, mock(CategoryCacheService.class),
             mock(com.ryu.ebook.bookshelf.repository.BookshelfRepository.class), mock(com.ryu.ebook.cart.repository.CartRepository.class));
 
     @Test

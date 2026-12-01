@@ -1,6 +1,7 @@
 package com.ryu.ebook.admin.ebook.service;
 
 import com.ryu.ebook.admin.ebook.dto.AdminEbookResponse;
+import com.ryu.ebook.admin.global.cache.CatalogCacheEvictor;
 import com.ryu.ebook.admin.ebook.dto.CategoryOption;
 import com.ryu.ebook.admin.ebook.dto.EbookForm;
 import com.ryu.ebook.category.domain.Category;
@@ -32,6 +33,7 @@ public class EbookAdminService {
     private final EbookRepository ebookRepository;
     private final CategoryRepository categoryRepository;
     private final EbookFileStorage fileStorage;
+    private final CatalogCacheEvictor catalogCacheEvictor;
 
     public Page<AdminEbookResponse> search(EbookStatus status, String keyword, Pageable pageable) {
         var statuses = status == null ? EnumSet.allOf(EbookStatus.class) : EnumSet.of(status);
@@ -65,6 +67,7 @@ public class EbookAdminService {
                 .publishedDate(form.getPublishedDate())
                 .build();
         Long id = ebookRepository.save(ebook).getId();
+        catalogCacheEvictor.evictEbookDependentCaches();
         log.info("ebook registered. ebookId={}", id);
         return id;
     }
@@ -75,12 +78,14 @@ public class EbookAdminService {
         find(ebookId).update(form.getCategoryId(), form.getTitle(), form.getAuthor(), form.getPublisher(),
                 form.getDescription(), form.getCoverImageUrl(), form.getPrice(), form.getSalePrice(),
                 form.getPublishedDate());
+        catalogCacheEvictor.evictEbookDependentCaches();
         log.info("ebook updated. ebookId={}", ebookId);
     }
 
     @Transactional
     public void changeStatus(Long ebookId, EbookStatus status) {
         find(ebookId).changeStatus(status);
+        catalogCacheEvictor.evictEbookDependentCaches();
         log.info("ebook status changed. ebookId={}, status={}", ebookId, status);
     }
 

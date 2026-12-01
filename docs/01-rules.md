@@ -248,6 +248,9 @@
 - `@Slf4j`. 문자열 연결 대신 플레이스홀더: `log.info("loan created. loanId={}, memberId={}", loanId, memberId)`.
 - 비즈니스 이벤트(대출, 반납, 결제 승인, 환불)는 INFO, 예상된 비즈니스 예외는 WARN, 예상하지 못한 예외는 ERROR.
 - 개인정보(이메일, 전화번호, 비밀번호)와 토큰은 로그에 남기지 않습니다.
+- 외부 호출(PG, AI 모델)의 실행 시간은 메서드에 `@LogExecutionTime`을 붙여 남깁니다(`global.aop.ExecutionTimeAspect`).
+  기준 시간(`slowMillis`)을 넘거나 예외가 나면 WARN입니다. 인자와 반환값, 예외 메시지는 남기지 않습니다.
+  프록시로 동작하므로 같은 클래스 안에서 부른 메서드와 private 메서드에는 적용되지 않습니다.
 
 ---
 

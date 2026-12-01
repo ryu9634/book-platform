@@ -1,5 +1,6 @@
 package com.ryu.ebook.payment.gateway;
 
+import com.ryu.ebook.global.aop.LogExecutionTime;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,6 +16,7 @@ public class MockPaymentGateway implements PaymentGateway {
     private final Map<String, String> approvedTidByOrderNo = new ConcurrentHashMap<>();
 
     @Override
+    @LogExecutionTime
     public PgResult approve(String orderNo, long amount, boolean simulateFailure) {
         if (simulateFailure || amount % 10 == 7) {
             log.info("mock pg declined. orderNo={}", orderNo);
@@ -30,6 +32,7 @@ public class MockPaymentGateway implements PaymentGateway {
     }
 
     @Override
+    @LogExecutionTime
     public PgResult cancel(String pgTid, long amount) {
         log.info("mock pg canceled. tid={}, amount={}", pgTid, amount);
         return PgResult.ok(pgTid);

@@ -1,5 +1,6 @@
 package com.ryu.ebook.user.chat.client;
 
+import com.ryu.ebook.global.aop.LogExecutionTime;
 import com.anthropic.models.messages.OutputConfig;
 import com.ryu.ebook.chat.domain.TokenUsage;
 import com.ryu.ebook.global.exception.BusinessException;
@@ -39,7 +40,9 @@ public class AnthropicChatCompletionPort implements ChatCompletionPort {
         this.chatProperties = chatProperties;
     }
 
+    // 모델 응답은 수 초가 걸리는 것이 보통이라 기준을 넉넉히 둡니다.
     @Override
+    @LogExecutionTime(slowMillis = 15_000)
     public ChatCompletion answer(String systemPrompt, List<ChatTurn> history, String question, Long memberId) {
         ChatToolSession toolSession = new ChatToolSession(memberId, chatProperties.maxToolCalls());
         try {
@@ -58,6 +61,7 @@ public class AnthropicChatCompletionPort implements ChatCompletionPort {
     // 토큰 수를 직접 더하지 않는 이유: 제공자마다 조각에 누적값을 담는지 증분을 담는지 달라
     // 손으로 더하면 과금 기준과 어긋날 수 있습니다. 합치는 일은 프레임워크에 맡깁니다.
     @Override
+    @LogExecutionTime(slowMillis = 15_000)
     public ChatCompletion answerStreaming(String systemPrompt, List<ChatTurn> history, String question, Long memberId,
             Consumer<String> onChunk) {
         ChatToolSession toolSession = new ChatToolSession(memberId, chatProperties.maxToolCalls());

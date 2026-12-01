@@ -41,7 +41,8 @@ public class OrderApiController {
     @PostMapping
     public ResponseEntity<ApiResponse<Map<String, String>>> create(@AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody OrderRequest request) {
-        String orderNo = orderService.create(memberId(jwt), request.ebookIds(), request.method());
+        String orderNo = orderService.create(memberId(jwt), request.ebookIds(), request.method(),
+                request.memberCouponId());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(Map.of("orderNo", orderNo)));
     }
 

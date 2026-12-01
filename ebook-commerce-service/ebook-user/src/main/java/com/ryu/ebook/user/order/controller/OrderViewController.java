@@ -46,9 +46,10 @@ public class OrderViewController {
 
     @PostMapping("/orders")
     public String create(@AuthenticationPrincipal LoginMember loginMember, @RequestParam List<Long> ebookIds,
-            @RequestParam(defaultValue = "MOCK") PaymentMethod method, RedirectAttributes redirectAttributes) {
+            @RequestParam(defaultValue = "MOCK") PaymentMethod method,
+            @RequestParam(required = false) Long memberCouponId, RedirectAttributes redirectAttributes) {
         try {
-            String orderNo = orderService.create(loginMember.getMemberId(), ebookIds, method);
+            String orderNo = orderService.create(loginMember.getMemberId(), ebookIds, method, memberCouponId);
             return "redirect:/orders/" + orderNo + "/payment";
         } catch (BusinessException e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());

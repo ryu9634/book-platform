@@ -54,6 +54,14 @@ public enum ErrorCode {
     EMPTY_ORDER(HttpStatus.BAD_REQUEST, "O003", "주문할 전자책을 골라 주세요."),
     REFUND_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "O004", "%s"),
 
+    // 쿠폰 (CP)
+    COUPON_NOT_FOUND(HttpStatus.NOT_FOUND, "CP001", "쿠폰을 찾을 수 없습니다."),
+    INVALID_COUPON(HttpStatus.BAD_REQUEST, "CP002", "%s"),
+    COUPON_NOT_ISSUABLE(HttpStatus.CONFLICT, "CP003", "%s"),
+    COUPON_SOLD_OUT(HttpStatus.CONFLICT, "CP004", "준비한 쿠폰이 모두 발급되었습니다."),
+    DUPLICATE_COUPON(HttpStatus.CONFLICT, "CP005", "이미 받은 쿠폰입니다."),
+    COUPON_NOT_USABLE(HttpStatus.BAD_REQUEST, "CP006", "%s"),
+
     // 결제 (P)
     PAYMENT_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "P001", "결제 금액이 주문 금액과 다릅니다."),
     PAYMENT_FAILED(HttpStatus.PAYMENT_REQUIRED, "P002", "결제에 실패했습니다. (%s)"),
@@ -77,7 +85,7 @@ public enum ErrorCode {
     CHAT_ANSWER_REJECTED(HttpStatus.BAD_REQUEST, "CB010", "이 질문에는 답할 수 없습니다. 도서와 관련된 내용을 물어봐 주세요.");
 
     // 도메인 에러 코드는 기능을 만들 때 도메인별 접두사로 추가합니다.
-    // (E 전자책, CT 장바구니, O 주문, P 결제, S 서재, RV 리뷰, CB 챗봇)
+    // (E 전자책, CT 장바구니, O 주문, CP 쿠폰, P 결제, S 서재, RV 리뷰, CB 챗봇)
 
     private final HttpStatus status;
     private final String code;

@@ -48,6 +48,10 @@ public class OrderItem extends BaseTimeEntity {
     @Column(nullable = false)
     private long priceSnapshot;
 
+    // 주문에 쓴 쿠폰 할인 중 이 항목 몫. 쿠폰을 쓰지 않았으면 0입니다.
+    @Column(nullable = false)
+    private long discountAmount;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OrderItemStatus status;
@@ -58,6 +62,15 @@ public class OrderItem extends BaseTimeEntity {
         this.titleSnapshot = title;
         this.priceSnapshot = price;
         this.status = OrderItemStatus.ORDERED;
+    }
+
+    // 이 항목에 실제로 결제한 금액. 환불할 때 돌려주는 금액이고 매출로 잡는 금액입니다.
+    public long getPaidAmount() {
+        return priceSnapshot - discountAmount;
+    }
+
+    void applyDiscount(long discountAmount) {
+        this.discountAmount = discountAmount;
     }
 
     public boolean isRefunded() {

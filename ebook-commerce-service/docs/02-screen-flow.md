@@ -63,7 +63,7 @@ flowchart LR
 | 4 | 로그인 | GET/POST `/login` | 전체 | Form Login |
 | 5 | 회원가입 | GET/POST `/members/new` | 전체 | 가입 시 CART 자동 생성 |
 | 6 | 장바구니 | GET `/cart` | USER | 담긴 항목, 합계, 항목 삭제, 선택 주문 |
-| 7 | 주문서 | GET `/orders/checkout?itemIds=` 또는 `?ebookId=` | USER | 주문 항목 확인, 결제 수단 선택, 합계. POST로 주문 생성(PENDING) |
+| 7 | 주문서 | GET `/orders/checkout?itemIds=` 또는 `?ebookId=` | USER | 주문 항목 확인, 결제 수단 선택, 쓸 수 있는 내 쿠폰 선택(쿠폰별 할인액 표시), 합계. POST로 주문 생성(PENDING) |
 | 8 | 결제 | GET `/orders/{orderNo}/payment` | USER | Mock PG 화면: [결제 승인] [결제 실패 시뮬레이션] [취소] |
 | 9 | 주문 완료 | GET `/orders/{orderNo}/complete` | USER | 주문번호, 결제 금액, [내 서재로] |
 | 10 | 주문 내역 | GET `/orders` | USER | 주문 목록, 상태, 페이징 |
@@ -71,7 +71,7 @@ flowchart LR
 | 12 | 내 서재 | GET `/bookshelf` | USER | 보유 전자책, 최근 읽은 순, 진행률, [읽기] [리뷰 쓰기] |
 | 13 | 뷰어 | GET `/bookshelf/{bookshelfId}/read?page=` | USER (본인) | 간단한 페이지 뷰어(텍스트/PDF.js), 페이지 이동 시 last_read_page 갱신(API) |
 | 14 | 리뷰 작성/수정 | GET/POST `/ebooks/{id}/reviews/new`, `/reviews/{id}/edit` | USER (구매자) | 별점, 내용 |
-| 15 | 내 정보 | GET `/members/me` | USER | 기본 정보, 보유 쿠폰(v2), 비밀번호 변경 |
+| 15 | 내 정보 | GET `/members/me` | USER | 기본 정보, 비밀번호 변경 |
 | 16 | 관리자 홈 | GET `/admin` | ADMIN | 오늘 주문 수, 매출, 환불 대기 |
 | 17 | 전자책 관리 | GET `/admin/ebooks` | ADMIN | 목록, 상태 변경(판매/중지/숨김) |
 | 18 | 전자책 등록/수정 | GET/POST `/admin/ebooks/new`, `/admin/ebooks/{id}/edit` | ADMIN | 서지, 가격, 표지 URL, 파일 업로드(multipart) |
@@ -81,6 +81,8 @@ flowchart LR
 | 22 | 매출 요약 | GET `/admin/sales?month=` | ADMIN | 월별 매출, 카테고리별, 상위 전자책 (집계 쿼리) |
 | 23 | AI 도서 추천 | GET `/chat`, POST `/chat/messages`, POST `/chat/stream`, POST `/chat/new` | USER | 대화 이력, 질문 입력(500자), 오늘 남은 사용량, 답변마다 추천 전자책 카드. `/chat/stream`은 답변을 글자 단위로 보내고(SSE), 스크립트가 없으면 `/chat/messages` 폼 전송으로 동작 |
 | 24 | 챗봇 프롬프트 | GET `/admin/chat-prompts`, GET/POST `/admin/chat-prompts/{id}` | ADMIN | 시스템 프롬프트 수정, 변경 이력, 사용/중단 |
+| 27 | 쿠폰 | GET `/coupons`, POST `/coupons/{id}/issue` | USER | 받을 수 있는 쿠폰(남은 수량)과 [받기], 내 쿠폰과 상태 |
+| 28 | 쿠폰 관리 | GET `/admin/coupons?active=&keyword=`, GET `/admin/coupons/new`, POST `/admin/coupons`, POST `/admin/coupons/{id}/stop` | ADMIN | 목록(발급 중 여부, 이름 검색), 쿠폰 만들기, 발급 중지 |
 | 25 | 챗봇 계정 설정 | GET `/admin/chat-members`, POST `/admin/chat-members/{memberId}` | ADMIN | 계정별 사용 여부와 일일 토큰 한도, 오늘 사용량 |
 | 26 | 챗봇 사용량 | GET `/admin/chat-usage?date=`, POST `/admin/chat-usage/settings` | ADMIN | 날짜별 토큰과 추정 비용, 전체 중단 스위치, 기본·전체 한도 |
 | - | 에러 | `/error/403`, `/error/404`, `/error/500` | 전체 | |
@@ -135,7 +137,7 @@ STOP_SALE / HIDDEN       → "판매 중지된 도서입니다" (보유자는 �
 | GET | `/api/v1/ebooks`, `/api/v1/ebooks/{id}` | 전체 | 목록(검색, 정렬, 페이징), 상세 |
 | GET | `/api/v1/ebooks/{id}/reviews?cursor=&size=` | 전체 | 리뷰 목록(최신순, 커서 방식). 응답의 `nextCursor`를 다음 요청의 `cursor`로 넘김 |
 | GET/POST/DELETE | `/api/v1/cart`, `/api/v1/cart/items`, `/api/v1/cart/items/{id}` | USER | 장바구니 |
-| POST | `/api/v1/orders` | USER | 주문 생성 `{ ebookIds[], method }` |
+| POST | `/api/v1/orders` | USER | 주문 생성 `{ ebookIds[], method, memberCouponId? }`. 쓸 수 없는 쿠폰 400 `CP006` |
 | GET | `/api/v1/orders`, `/api/v1/orders/{orderNo}` | USER | 주문 내역, 상세 |
 | POST | `/api/v1/orders/{orderNo}/payment/approve` | USER | 결제 승인 |
 | POST | `/api/v1/orders/{orderNo}/cancel` | USER | PENDING 주문 취소 |
@@ -146,6 +148,8 @@ STOP_SALE / HIDDEN       → "판매 중지된 도서입니다" (보유자는 �
 | POST/PUT/DELETE | `/api/v1/ebooks/{id}/reviews`, `/api/v1/reviews/{id}` | USER | 리뷰 |
 | POST/PUT/PATCH | `/api/v1/admin/ebooks`, `/api/v1/admin/ebooks/{id}`, `/api/v1/admin/ebooks/{id}/status` | ADMIN | 전자책 관리 |
 | POST | `/api/v1/admin/ebooks/{id}/file` | ADMIN | 파일 업로드 (multipart) |
+| GET | `/api/v1/coupons`, `/api/v1/coupons/my` | USER | 받을 수 있는 쿠폰, 내 쿠폰 |
+| POST | `/api/v1/coupons/{id}/issue` | USER | 쿠폰 받기 (201). 소진 409 `CP004`, 이미 받음 409 `CP005` |
 | GET | `/api/v1/chat` | USER | 남은 사용량과 지난 대화 |
 | POST | `/api/v1/chat/messages` | USER | 질문 → 답변과 추천 전자책 (201) |
 | POST | `/api/v1/chat/new` | USER | 지금 대화를 닫고 새 대화 시작 |

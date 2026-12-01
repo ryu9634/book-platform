@@ -12,6 +12,10 @@
     <dl class="detail">
         <dt>상태</dt><dd th:text="${order.statusLabel()}">결제 완료</dd>
         <dt>주문일</dt><dd th:text="${#temporals.format(order.orderedAt(), 'yyyy-MM-dd HH:mm')}">2026-11-04</dd>
+        <th:block th:if="${order.discountAmount() > 0}">
+            <dt>상품 금액</dt><dd th:text="|${#numbers.formatInteger(order.totalAmount(), 1, 'COMMA')}원|">12,000원</dd>
+            <dt>쿠폰 할인</dt><dd th:text="|-${#numbers.formatInteger(order.discountAmount(), 1, 'COMMA')}원|">-3,000원</dd>
+        </th:block>
         <dt>결제 금액</dt><dd th:text="|${#numbers.formatInteger(order.paidAmount(), 1, 'COMMA')}원|">9,000원</dd>
         <dt>결제</dt><dd th:text="|${order.paymentMethod()} / ${order.paymentStatus()}|">MOCK / APPROVED</dd>
         <th:block th:if="${order.failReason()}"><dt>실패 사유</dt><dd th:text="${order.failReason()}">사유</dd></th:block>
@@ -21,7 +25,10 @@
         <tbody>
         <tr th:each="item : ${order.items()}">
             <td><a th:href="@{/ebooks/{id}(id=${item.ebookId()})}" th:text="${item.title()}">제목</a></td>
-            <td th:text="|${#numbers.formatInteger(item.price(), 1, 'COMMA')}원|">9,000원</td>
+            <td>
+                <span th:text="|${#numbers.formatInteger(item.paidAmount(), 1, 'COMMA')}원|">9,000원</span>
+                <span th:if="${item.paidAmount() != item.price()}" class="strike" th:text="|${#numbers.formatInteger(item.price(), 1, 'COMMA')}원|">12,000원</span>
+            </td>
             <td th:text="${item.status().name() == 'REFUNDED'} ? '환불 완료' : '-'">-</td>
             <td class="row-actions">
                 <form th:if="${item.refundable()}" th:action="@{/orders/{no}/items/{id}/refund(no=${order.orderNo()}, id=${item.orderItemId()})}" method="post" class="inline">

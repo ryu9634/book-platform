@@ -3,6 +3,8 @@ spring:
     password: unused  # Testcontainers가 접속 정보를 덮어씁니다.
 
 ebook:
+  search:
+    enabled: false  # 검색 엔진 없이 동작합니다(색인 요청은 무시).
   schedule:
     enabled: false  # 테스트 중에는 정기 작업을 돌리지 않습니다.
     pending-order-cancel-cron: "-"

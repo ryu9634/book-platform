@@ -1,4 +1,4 @@
-# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle(ebook은 Redis도) 컨테이너를 띄웁니다(러너에 Docker 있음).
+# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle(ebook은 Redis, Elasticsearch도) 컨테이너를 띄웁니다(러너에 Docker 있음).
 name: CI
 
 on:
@@ -45,6 +45,11 @@ jobs:
       - name: Pull Redis image
         if: matrix.service == 'ebook-commerce-service'
         run: docker pull redis:7-alpine
+
+      # ebook 서비스의 검색 통합 테스트는 docker/elasticsearch/Dockerfile을 빌드해서 씁니다. 바탕 이미지를 미리 받아 둡니다.
+      - name: Pull Elasticsearch image
+        if: matrix.service == 'ebook-commerce-service'
+        run: docker pull elasticsearch:9.4.8
 
       - name: Build and test
         run: ./gradlew build --no-daemon --console=plain

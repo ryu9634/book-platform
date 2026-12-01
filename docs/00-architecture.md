@@ -47,9 +47,10 @@
 | Security | Spring Security | 화면: 세션(Form Login), API: JWT. SecurityFilterChain 2개로 분리 |
 | Session | Spring Session + Redis 7 (ebook 서비스) | 화면 로그인 세션을 Redis에 저장. 한 계정 한 로그인 |
 | Cache | Spring Cache + Redis (ebook 회원 앱) | 메인 화면 목록, 분류. 관리자 앱이 변경 후 삭제 |
+| Search | Elasticsearch 9 + Nori (ebook 서비스) | 전자책 검색. 공식 Java 클라이언트. 실패하면 DB 검색으로 대체 |
 | Validation | spring-boot-starter-validation | |
 | API 문서 | springdoc-openapi | /swagger-ui.html |
-| Test | JUnit 5, Mockito, Testcontainers(Oracle `gvenzl/oracle-free:23-slim`) | Boot 4에서는 `@MockBean` 대신 `@MockitoBean` |
+| Test | JUnit 5, Mockito, Testcontainers(Oracle `gvenzl/oracle-free:23-slim`, Redis, Elasticsearch) | Boot 4에서는 `@MockBean` 대신 `@MockitoBean` |
 | Build | Gradle 9 (Groovy DSL), Gradle Wrapper | |
 | CI | GitHub Actions | build + test |
 | AI | Spring AI 2.0.x + Anthropic Claude (`spring-ai-starter-model-anthropic`) | ebook 회원 앱의 도서 추천 챗봇. Boot 4.0~4.1 호환 라인(2.1.x는 Boot 4.2 기준). 도구 호출로 DB를 찾고, 답변은 SSE로 흘려 보냅니다(가상 스레드). 벡터 검색(Oracle 23 VECTOR)은 다음 단계 |
@@ -146,6 +147,18 @@ DB 설계, 엔티티, 계층, 예외, 트랜잭션, 테스트, Git 등 두 서�
 - 캐시 조회나 삭제가 Redis 오류로 실패하면 로그만 남기고 DB 조회로 넘어갑니다.
 - 키 이름은 두 앱이 함께 쓰므로 core의 `CatalogCacheNames`에 둡니다(`ebook:cache:{이름}:all`).
 - 도서관 인기 도서 추천은 아직 서버 메모리에 캐시합니다(실패 시 마지막 성공 결과로 대신하는 동작 때문).
+
+### 전자책 검색 (ebook 서비스: Elasticsearch)
+- 검색어가 있는 회원용 전자책 검색과 챗봇의 추천 후보 검색에 씁니다. 그 전에는 `lower(title) like '%검색어%'`라 인덱스를 타지 못했고, "자바"로 "자바의 정석"은 찾아도 낱말 순서가 다르거나 조사가 붙으면 찾지 못했습니다.
+- **검색 엔진은 ID만 찾고 내용은 DB에서 읽습니다.** 색인에는 검색에 필요한 필드(제목, 저자, 출판사, 소개, 분류, 상태)만 넣습니다. 가격과 판매 수는 주문·환불 때마다 바뀌어, 색인에 두면 그때마다 다시 색인해야 합니다. DB가 기준이라 색인이 조금 늦어도 화면에 틀린 가격이 나오지 않습니다.
+  - 관련도순: 페이지 나누기까지 검색 엔진이 하고, 그 페이지의 ID를 DB에서 읽어 같은 순서로 놓습니다.
+  - 인기순·가격순 등: 검색 엔진에서 일치하는 ID(최대 1000개)만 받고 정렬과 페이지 나누기는 DB가 합니다.
+- 한글은 Nori 형태소 분석기로 나눕니다(`docker/elasticsearch/Dockerfile`에서 플러그인 설치). 조사를 떼어 "자바의" → "자바"로 색인합니다. 설정과 매핑은 `ebook-core`의 `search/ebook-index.json`에 있고, 매핑은 `dynamic: strict`입니다.
+- 쿼리: `multi_match`(cross_fields, 제목^3·저자^2·출판사)를 `must`에, 상태와 분류를 점수와 무관한 `filter`에 둡니다. 목록 검색은 모든 낱말이 들어 있어야 하고, 챗봇 후보 검색은 소개 글까지 보며 하나만 맞아도 됩니다.
+- 색인 갱신: 관리자 앱이 전자책을 등록·수정·상태 변경하면 **커밋 뒤에** 색인합니다. 색인이 실패해도 DB 작업은 되돌리지 않습니다. 관리자 앱은 시작할 때 색인이 없으면 만들어 전체를 색인하고, 전자책 관리 화면의 "검색 색인 다시 만들기"로 언제든 DB와 맞출 수 있습니다.
+- 장애 대비: 검색 엔진을 쓸 수 없으면(연결 1초, 응답 3초 제한) DB의 LIKE 검색으로 넘어갑니다. `ebook.search.enabled=false`(환경 변수 `EBOOK_SEARCH_ENABLED`)로 아예 끌 수도 있습니다.
+- 서비스는 `EbookSearchClient` 인터페이스만 압니다. Spring Data Elasticsearch(Repository) 없이 공식 Java 클라이언트를 직접 써서 색인 설정과 쿼리를 그대로 다룹니다.
+- 관리자 화면의 전자책 검색은 그대로 DB를 씁니다(모든 상태를 정확히 찾아야 하고 방금 등록한 책이 바로 보여야 함). 도서관 서비스의 도서 검색도 아직 DB입니다.
 
 - user 앱과 admin 앱은 세션을 공유하지 않습니다. 관리자는 admin 앱에서 따로 로그인합니다.
 - 계정은 같은 MEMBER 테이블을 쓰고, admin 앱은 ROLE이 ADMIN인 회원만 로그인을 허용합니다. 일반 회원 아이디는 "없는 계정"과 똑같이 거부합니다.

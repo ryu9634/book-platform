@@ -7,5 +7,7 @@ spring:
       api-key: test-api-key
 
 ebook:
+  search:
+    enabled: false  # 검색 엔진 없이 DB 검색으로 동작합니다.
   jwt:
     secret: ${random.uuid}${random.uuid}  # 테스트마다 무작위 키

@@ -3,3 +3,7 @@ spring:
     import: classpath:application-core.yml
   datasource:
     password: unused  # Testcontainers가 접속 정보를 덮어씁니다.
+
+ebook:
+  search:
+    enabled: false  # 검색 엔진이 필요한 테스트만 따로 켭니다(ElasticsearchTestcontainersConfiguration).

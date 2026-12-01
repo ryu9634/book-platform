@@ -5,6 +5,11 @@ import com.ryu.ebook.cart.repository.CartRepository;
 import com.ryu.ebook.ebook.domain.Ebook;
 import com.ryu.ebook.ebook.domain.EbookStatus;
 import com.ryu.ebook.ebook.repository.EbookRepository;
+import com.ryu.ebook.ebook.search.EbookSearchClient;
+import com.ryu.ebook.ebook.search.EbookSearchCondition;
+import com.ryu.ebook.ebook.search.EbookSearchProperties;
+import com.ryu.ebook.ebook.search.EbookSearchResult;
+import com.ryu.ebook.ebook.search.SearchUnavailableException;
 import com.ryu.ebook.global.exception.BusinessException;
 import com.ryu.ebook.global.exception.ErrorCode;
 import com.ryu.ebook.user.ebook.dto.CategoryOption;
@@ -17,14 +22,20 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageImpl;
+import java.util.function.Function;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -40,26 +51,87 @@ public class EbookQueryService {
     private final CategoryCacheService categoryCacheService;
     private final BookshelfRepository bookshelfRepository;
     private final CartRepository cartRepository;
+    private final EbookSearchClient ebookSearchClient;
+    private final EbookSearchProperties searchProperties;
 
+    /**
+     * 전자책 목록과 검색.
+     * 검색어가 있으면 검색 엔진(Elasticsearch)이 일치하는 전자책의 ID를 찾고, 내용은 DB에서 읽습니다.
+     * 가격과 판매 상태는 DB가 기준이라, 색인이 조금 늦어도 화면에 틀린 값이 나오지 않습니다.
+     * 검색 엔진을 쓸 수 없으면 DB의 LIKE 검색으로 넘어갑니다(검색 품질은 떨어지지만 화면은 뜹니다).
+     */
     public Page<EbookSummaryResponse> search(String keyword, Long categoryId, EbookSort sort, Pageable pageable) {
         String normalized = keyword == null || keyword.isBlank() ? null : keyword.trim();
-        Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                (sort == null ? EbookSort.POPULAR : sort).sort());
+        EbookSort effectiveSort = EbookSort.orDefault(sort, normalized);
         Map<Long, String> categoryNames = categoryNames();
-        return ebookRepository.search(VISIBLE, normalized, categoryId, sorted)
+        return findPage(normalized, categoryId, effectiveSort, pageable)
                 .map(ebook -> EbookSummaryResponse.of(ebook, categoryNames.get(ebook.getCategoryId())));
+    }
+
+    private Page<Ebook> findPage(String keyword, Long categoryId, EbookSort sort, Pageable pageable) {
+        if (keyword != null) {
+            try {
+                return searchWithEngine(keyword, categoryId, sort, pageable);
+            } catch (SearchUnavailableException e) {
+                log.warn("search engine unavailable. fallback to database. cause={}", e.getMessage());
+            }
+        }
+        // DB 검색에는 관련도가 없어 관련도순 요청은 인기순으로 대신합니다.
+        Sort dbSort = (sort == EbookSort.RELEVANCE ? EbookSort.POPULAR : sort).sort();
+        return ebookRepository.search(VISIBLE, keyword, categoryId,
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), dbSort));
+    }
+
+    private Page<Ebook> searchWithEngine(String keyword, Long categoryId, EbookSort sort, Pageable pageable) {
+        EbookSearchCondition condition = new EbookSearchCondition(keyword, categoryId, VISIBLE, false, true);
+        if (sort == EbookSort.RELEVANCE) {
+            // 관련도순: 페이지 나누기도 검색 엔진이 합니다. 그 페이지의 ID만 DB에서 읽어 같은 순서로 놓습니다.
+            EbookSearchResult result = ebookSearchClient.search(condition, (int) pageable.getOffset(), pageable.getPageSize());
+            return new PageImpl<>(loadInOrder(result.ebookIds(), VISIBLE), pageable, result.totalHits());
+        }
+        // 인기순, 가격순 등: 검색 엔진에서는 일치하는 ID만 받고 정렬과 페이지 나누기는 DB가 합니다.
+        // 판매 수와 가격은 주문·환불 때마다 바뀌어, 색인에 두면 그때마다 다시 색인해야 하기 때문입니다.
+        EbookSearchResult result = ebookSearchClient.search(condition, 0, searchProperties.maxMatches());
+        if (result.ebookIds().isEmpty()) {
+            return Page.empty(pageable);
+        }
+        return ebookRepository.findByIdInAndStatusIn(result.ebookIds(), VISIBLE,
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort.sort()));
+    }
+
+    // 검색 엔진이 준 순서를 유지합니다. 색인에는 있지만 그 사이 숨겨졌거나 지워진 책은 빠집니다.
+    private List<Ebook> loadInOrder(List<Long> ids, Set<EbookStatus> statuses) {
+        Map<Long, Ebook> byId = ebookRepository.findAllById(ids).stream()
+                .filter(ebook -> statuses.contains(ebook.getStatus()))
+                .collect(Collectors.toMap(Ebook::getId, Function.identity()));
+        return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
     }
 
     // 챗봇 추천 후보. 회원이 바로 살 수 있어야 의미가 있으므로 판매 중인 책만 고릅니다.
     // 목록 화면과 달리 소개 글까지 검색하고, 모델에 넘길 개수를 상한으로 묶습니다.
+    // 검색 엔진에서는 낱말이 하나만 맞아도 후보로 올립니다(많이 맞을수록 위). 모델이 "번아웃 위로 에세이"처럼
+    // 여러 낱말을 한꺼번에 넘기는데, 전부 들어 있는 책만 찾으면 후보가 거의 나오지 않기 때문입니다.
     public List<EbookSummaryResponse> searchForRecommendation(String keyword, Long categoryId, int size) {
         String normalized = keyword == null || keyword.isBlank() ? null : keyword.trim();
         int limited = Math.min(Math.max(size, 1), RECOMMENDATION_MAX_SIZE);
-        Pageable pageable = PageRequest.of(0, limited, EbookSort.POPULAR.sort());
+        Set<EbookStatus> onSale = EnumSet.of(EbookStatus.ON_SALE);
         Map<Long, String> categoryNames = categoryNames();
-        return ebookRepository
-                .searchIncludingDescription(EnumSet.of(EbookStatus.ON_SALE), normalized, categoryId, pageable)
+        return findRecommendationCandidates(normalized, categoryId, limited, onSale).stream()
                 .map(ebook -> EbookSummaryResponse.of(ebook, categoryNames.get(ebook.getCategoryId())))
+                .toList();
+    }
+
+    private List<Ebook> findRecommendationCandidates(String keyword, Long categoryId, int size, Set<EbookStatus> statuses) {
+        if (keyword != null) {
+            try {
+                EbookSearchCondition condition = new EbookSearchCondition(keyword, categoryId, statuses, true, false);
+                return loadInOrder(ebookSearchClient.search(condition, 0, size).ebookIds(), statuses);
+            } catch (SearchUnavailableException e) {
+                log.warn("search engine unavailable. fallback to database. cause={}", e.getMessage());
+            }
+        }
+        return ebookRepository
+                .searchIncludingDescription(statuses, keyword, categoryId, PageRequest.of(0, size, EbookSort.POPULAR.sort()))
                 .getContent();
     }
 

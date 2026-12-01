@@ -8,12 +8,13 @@
 <section layout:fragment="content">
     <h1>전자책</h1>
     <form th:action="@{/ebooks}" method="get" class="search">
-        <input type="text" name="keyword" th:value="${keyword}" placeholder="제목이나 저자로 검색">
+        <input type="text" name="keyword" th:value="${keyword}" placeholder="제목, 저자, 출판사로 검색">
         <select name="categoryId">
             <option value="">전체 분류</option>
             <option th:each="c : ${categories}" th:value="${c.id()}" th:text="${c.name()}" th:selected="${c.id() == categoryId}">분류</option>
         </select>
         <select name="sort">
+            <option value="RELEVANCE" th:selected="${sort.name() == 'RELEVANCE'}">관련도순</option>
             <option value="POPULAR" th:selected="${sort.name() == 'POPULAR'}">인기순</option>
             <option value="NEWEST" th:selected="${sort.name() == 'NEWEST'}">신간순</option>
             <option value="PRICE_ASC" th:selected="${sort.name() == 'PRICE_ASC'}">낮은 가격순</option>

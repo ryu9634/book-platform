@@ -23,7 +23,7 @@ public class EbookApiController {
 
     @GetMapping
     public ApiResponse<PageResponse<EbookSummaryResponse>> search(@RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Long categoryId, @RequestParam(defaultValue = "POPULAR") EbookSort sort,
+            @RequestParam(required = false) Long categoryId, @RequestParam(required = false) EbookSort sort,
             Pageable pageable) {
         return ApiResponse.ok(PageResponse.from(ebookQueryService.search(keyword, categoryId, sort, pageable)));
     }

@@ -3,6 +3,7 @@ package com.ryu.ebook.admin.ebook.controller;
 import com.ryu.ebook.admin.ebook.dto.EbookForm;
 import com.ryu.ebook.admin.ebook.service.EbookAdminService;
 import com.ryu.ebook.ebook.domain.EbookStatus;
+import com.ryu.ebook.ebook.search.SearchUnavailableException;
 import com.ryu.ebook.global.exception.BusinessException;
 import jakarta.validation.Valid;
 import java.io.IOException;
@@ -36,6 +37,18 @@ public class EbookAdminViewController {
         model.addAttribute("status", status);
         model.addAttribute("keyword", keyword);
         return "admin/ebook/list";
+    }
+
+    // 색인이 DB와 어긋났거나 분석기 설정을 바꿨을 때 누릅니다.
+    @PostMapping("/reindex")
+    public String reindex(RedirectAttributes redirectAttributes) {
+        try {
+            long count = ebookAdminService.reindexSearch();
+            redirectAttributes.addFlashAttribute("message", "검색 색인을 다시 만들었습니다. (" + count + "권)");
+        } catch (SearchUnavailableException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "검색 엔진에 연결할 수 없어 색인을 만들지 못했습니다.");
+        }
+        return "redirect:/admin/ebooks";
     }
 
     @GetMapping("/new")

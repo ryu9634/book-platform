@@ -18,6 +18,9 @@ public interface EbookRepository extends JpaRepository<Ebook, Long> {
 
     boolean existsByCategoryId(Long categoryId);
 
+    // 검색 엔진이 찾은 ID 중 보여 줄 상태인 것만, 요청한 정렬과 페이지로 읽습니다. ID는 1000개 이하로 넘깁니다(Oracle IN 목록 한도).
+    Page<Ebook> findByIdInAndStatusIn(Collection<Long> ids, Collection<EbookStatus> statuses, Pageable pageable);
+
     List<Ebook> findTop8ByStatusOrderBySalesCountDescIdDesc(EbookStatus status);
 
     List<Ebook> findTop8ByStatusOrderByIdDesc(EbookStatus status);

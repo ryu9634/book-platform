@@ -6,6 +6,8 @@
 </head>
 <body>
 <section layout:fragment="content">
+    <p th:if="${message}" class="alert" th:text="${message}">처리 결과</p>
+    <p th:if="${errorMessage}" class="alert error" th:text="${errorMessage}">오류</p>
     <div class="title-row">
         <h1>전자책 관리</h1>
         <a class="button" th:href="@{/admin/ebooks/new}">전자책 등록</a>
@@ -19,6 +21,10 @@
         </select>
         <input type="text" name="keyword" th:value="${keyword}" placeholder="제목, 저자">
         <button type="submit">검색</button>
+    </form>
+    <form th:action="@{/admin/ebooks/reindex}" method="post" class="inline">
+        <button type="submit" class="link">검색 색인 다시 만들기</button>
+        <span class="hint">회원 화면의 검색 결과가 실제와 다를 때 누릅니다.</span>
     </form>
     <p th:if="${page.totalElements == 0}">등록된 전자책이 없습니다.</p>
     <table th:unless="${page.totalElements == 0}" class="table">

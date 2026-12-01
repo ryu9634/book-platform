@@ -24,7 +24,18 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  # 전자책 검색 엔진. 연결과 응답 제한 시간을 짧게 둡니다. 검색 엔진이 느리거나 죽으면 DB 검색으로 넘어가기 때문입니다.
+  elasticsearch:
+    uris: ${ELASTICSEARCH_URIS:http://localhost:9200}
+    connection-timeout: 1s
+    socket-timeout: 3s
+
 ebook:
+  # 전자책 검색. false면 검색 엔진 없이 DB의 LIKE 검색만 씁니다.
+  search:
+    enabled: ${EBOOK_SEARCH_ENABLED:true}
+    index: ebook
+    max-matches: 1000
   # 환불 정책: 결제 후 며칠 안에, 읽지 않은 항목만 환불할 수 있습니다.
   policy:
     refund-days: 7

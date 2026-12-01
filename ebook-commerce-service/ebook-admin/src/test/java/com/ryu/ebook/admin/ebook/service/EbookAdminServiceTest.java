@@ -17,6 +17,7 @@ import com.ryu.ebook.ebook.EbookFixture;
 import com.ryu.ebook.ebook.domain.Ebook;
 import com.ryu.ebook.ebook.domain.EbookStatus;
 import com.ryu.ebook.ebook.repository.EbookRepository;
+import com.ryu.ebook.ebook.search.EbookSearchIndexer;
 import com.ryu.ebook.ebook.storage.EbookFileStorage;
 import com.ryu.ebook.global.exception.ErrorCode;
 import java.io.ByteArrayInputStream;
@@ -30,8 +31,9 @@ class EbookAdminServiceTest {
     private final CategoryRepository categoryRepository = mock(CategoryRepository.class);
     private final EbookFileStorage fileStorage = mock(EbookFileStorage.class);
     private final CatalogCacheEvictor catalogCacheEvictor = mock(CatalogCacheEvictor.class);
+    private final EbookSearchIndexer searchIndexer = mock(EbookSearchIndexer.class);
     private final EbookAdminService service = new EbookAdminService(ebookRepository, categoryRepository, fileStorage,
-            catalogCacheEvictor);
+            catalogCacheEvictor, searchIndexer);
 
     private EbookForm form(long price, long salePrice) {
         EbookForm form = new EbookForm();

@@ -24,11 +24,13 @@ public class EbookViewController {
 
     @GetMapping("/ebooks")
     public String list(@RequestParam(required = false) String keyword, @RequestParam(required = false) Long categoryId,
-            @RequestParam(defaultValue = "POPULAR") EbookSort sort, Pageable pageable, Model model) {
-        model.addAttribute("page", ebookQueryService.search(keyword, categoryId, sort, pageable));
+            @RequestParam(required = false) EbookSort sort, Pageable pageable, Model model) {
+        // 정렬을 고르지 않았으면 검색어가 있을 때는 관련도순, 없을 때는 인기순입니다.
+        EbookSort effectiveSort = EbookSort.orDefault(sort, keyword);
+        model.addAttribute("page", ebookQueryService.search(keyword, categoryId, effectiveSort, pageable));
         model.addAttribute("keyword", keyword);
         model.addAttribute("categoryId", categoryId);
-        model.addAttribute("sort", sort);
+        model.addAttribute("sort", effectiveSort);
         model.addAttribute("categories", ebookQueryService.categoryOptions());
         return "ebook/list";
     }

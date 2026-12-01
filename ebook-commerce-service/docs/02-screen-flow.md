@@ -73,7 +73,7 @@ flowchart LR
 | 14 | 리뷰 작성/수정 | GET/POST `/ebooks/{id}/reviews/new`, `/reviews/{id}/edit` | USER (구매자) | 별점, 내용 |
 | 15 | 내 정보 | GET `/members/me` | USER | 기본 정보, 비밀번호 변경 |
 | 16 | 관리자 홈 | GET `/admin` | ADMIN | 오늘 주문 수, 매출, 환불 대기 |
-| 17 | 전자책 관리 | GET `/admin/ebooks` | ADMIN | 목록, 상태 변경(판매/중지/숨김) |
+| 17 | 전자책 관리 | GET `/admin/ebooks`, POST `/admin/ebooks/reindex` | ADMIN | 목록, 상태 변경(판매/중지/숨김), 검색 색인 다시 만들기 |
 | 18 | 전자책 등록/수정 | GET/POST `/admin/ebooks/new`, `/admin/ebooks/{id}/edit` | ADMIN | 서지, 가격, 표지 URL, 파일 업로드(multipart) |
 | 19 | 주문 관리 | GET `/admin/orders?status=&from=&to=` | ADMIN | 전체 주문 조회 |
 | 20 | 주문 상세(관리자) | GET `/admin/orders/{orderNo}` | ADMIN | 결제 정보, 강제 환불 |
@@ -134,7 +134,7 @@ STOP_SALE / HIDDEN       → "판매 중지된 도서입니다" (보유자는 �
 | POST | `/api/v1/auth/login`, `/api/v1/auth/refresh` | 전체 | 토큰 |
 | POST | `/api/v1/members` | 전체 | 회원가입 |
 | GET | `/api/v1/members/me` | USER | 내 정보 |
-| GET | `/api/v1/ebooks`, `/api/v1/ebooks/{id}` | 전체 | 목록(검색, 정렬, 페이징), 상세 |
+| GET | `/api/v1/ebooks?keyword=&categoryId=&sort=`, `/api/v1/ebooks/{id}` | 전체 | 목록(검색, 정렬, 페이징), 상세. `sort`는 `RELEVANCE`(검색어가 있을 때 기본), `POPULAR`(검색어가 없을 때 기본), `NEWEST`, `PRICE_ASC`, `PRICE_DESC` |
 | GET | `/api/v1/ebooks/{id}/reviews?cursor=&size=` | 전체 | 리뷰 목록(최신순, 커서 방식). 응답의 `nextCursor`를 다음 요청의 `cursor`로 넘김 |
 | GET/POST/DELETE | `/api/v1/cart`, `/api/v1/cart/items`, `/api/v1/cart/items/{id}` | USER | 장바구니 |
 | POST | `/api/v1/orders` | USER | 주문 생성 `{ ebookIds[], method, memberCouponId? }`. 쓸 수 없는 쿠폰 400 `CP006` |

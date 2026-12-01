@@ -9,6 +9,7 @@ import com.ryu.ebook.category.repository.CategoryRepository;
 import com.ryu.ebook.ebook.domain.Ebook;
 import com.ryu.ebook.ebook.domain.EbookStatus;
 import com.ryu.ebook.ebook.repository.EbookRepository;
+import com.ryu.ebook.ebook.search.EbookSearchIndexer;
 import com.ryu.ebook.ebook.storage.EbookFileStorage;
 import com.ryu.ebook.global.exception.BusinessException;
 import com.ryu.ebook.global.exception.ErrorCode;
@@ -22,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
@@ -34,6 +36,7 @@ public class EbookAdminService {
     private final CategoryRepository categoryRepository;
     private final EbookFileStorage fileStorage;
     private final CatalogCacheEvictor catalogCacheEvictor;
+    private final EbookSearchIndexer searchIndexer;
 
     public Page<AdminEbookResponse> search(EbookStatus status, String keyword, Pageable pageable) {
         var statuses = status == null ? EnumSet.allOf(EbookStatus.class) : EnumSet.of(status);
@@ -68,6 +71,7 @@ public class EbookAdminService {
                 .build();
         Long id = ebookRepository.save(ebook).getId();
         catalogCacheEvictor.evictEbookDependentCaches();
+        searchIndexer.indexAfterCommit(ebook);
         log.info("ebook registered. ebookId={}", id);
         return id;
     }
@@ -75,18 +79,30 @@ public class EbookAdminService {
     @Transactional
     public void update(Long ebookId, EbookForm form) {
         validateCategory(form.getCategoryId());
-        find(ebookId).update(form.getCategoryId(), form.getTitle(), form.getAuthor(), form.getPublisher(),
+        Ebook ebook = find(ebookId);
+        ebook.update(form.getCategoryId(), form.getTitle(), form.getAuthor(), form.getPublisher(),
                 form.getDescription(), form.getCoverImageUrl(), form.getPrice(), form.getSalePrice(),
                 form.getPublishedDate());
         catalogCacheEvictor.evictEbookDependentCaches();
+        searchIndexer.indexAfterCommit(ebook);
         log.info("ebook updated. ebookId={}", ebookId);
     }
 
     @Transactional
     public void changeStatus(Long ebookId, EbookStatus status) {
-        find(ebookId).changeStatus(status);
+        Ebook ebook = find(ebookId);
+        ebook.changeStatus(status);
         catalogCacheEvictor.evictEbookDependentCaches();
+        // 상태도 색인에 있습니다. 숨긴 전자책이 검색에 나오지 않게 다시 색인합니다.
+        searchIndexer.indexAfterCommit(ebook);
         log.info("ebook status changed. ebookId={}, status={}", ebookId, status);
+    }
+
+    // 검색 색인을 지우고 DB의 전자책 전체로 다시 만듭니다. 검색 엔진을 쓸 수 없으면 SearchUnavailableException.
+    // DB를 바꾸지 않고 오래 걸릴 수 있어 트랜잭션 밖에서 실행합니다(묶음마다 짧은 조회만 합니다).
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public long reindexSearch() {
+        return searchIndexer.reindexAll();
     }
 
     // 파일을 먼저 디스크에 저장한 뒤 키를 기록합니다. 기록이 실패하면 디스크에 남은 파일은 참조되지 않는 파일로 남습니다.

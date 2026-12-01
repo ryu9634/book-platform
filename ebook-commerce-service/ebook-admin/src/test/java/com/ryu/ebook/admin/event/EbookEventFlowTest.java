@@ -24,6 +24,7 @@ import com.ryu.ebook.outbox.repository.OutboxEventRepository;
 import com.ryu.ebook.support.RedisTestcontainersConfiguration;
 import com.ryu.ebook.support.TestcontainersConfiguration;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,8 @@ class EbookEventFlowTest {
     @Autowired EbookAdminService ebookAdminService;
     @Autowired OutboxRelay outboxRelay;
     @Autowired OutboxEventRepository outboxEventRepository;
+    @Autowired OutboxCleaner outboxCleaner;
+    @Autowired DeadLetterReplayer deadLetterReplayer;
     @Autowired KafkaConnectionDetails kafkaConnectionDetails;
     @Autowired JdbcTemplate jdbcTemplate;
 
@@ -130,6 +133,35 @@ class EbookEventFlowTest {
 
         // then: 실패한 이벤트에 막히지 않고 처리된다
         verify(searchClient, timeout(30_000).atLeast(1)).index(argThat(onlyEbook(nextId)));
+
+        // when: 원인이 고쳐졌으니 DLT의 이벤트를 원래 토픽으로 다시 보낸다
+        assertThat(deadLetterReplayer.backlog()).isEqualTo(1);
+        assertThat(deadLetterReplayer.replay()).isEqualTo(1);
+
+        // then: 이번에는 색인되고, 다시 보낸 것은 또 보내지 않는다
+        verify(searchClient, timeout(30_000).atLeast(1)).index(argThat(onlyEbook(failedId)));
+        assertThat(deadLetterReplayer.backlog()).isZero();
+        assertThat(deadLetterReplayer.replay()).isZero();
+    }
+
+    @Test
+    @DisplayName("아웃박스 정리는 기준 시각 전에 발행을 마친 이벤트만 지우고, 아직 보내지 않은 이벤트는 남긴다")
+    void 아웃박스정리_발행완료만() {
+        // given: 하나는 발행했고 하나는 아직 대기 중이다
+        ebookAdminService.register(form("9780000000915", "발행한 책"));
+        outboxRelay.publishPending();
+        ebookAdminService.register(form("9780000000916", "아직 대기 중인 책"));
+
+        // when, then: 기준 시각이 발행 전이면 지우지 않는다
+        assertThat(outboxCleaner.deletePublishedBefore(LocalDateTime.now().minusDays(1))).isZero();
+
+        // when
+        int deleted = outboxCleaner.deletePublishedBefore(LocalDateTime.now().plusDays(1));
+
+        // then
+        assertThat(deleted).isEqualTo(1);
+        assertThat(outboxEventRepository.countByStatus(OutboxStatus.PUBLISHED)).isZero();
+        assertThat(outboxEventRepository.countByStatus(OutboxStatus.PENDING)).isEqualTo(1);
     }
 
     private org.mockito.ArgumentMatcher<Collection<Ebook>> onlyEbook(Long ebookId) {

@@ -12,13 +12,19 @@ import com.ryu.ebook.outbox.service.OutboxPublisher;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.binder.MeterBinder;
 import java.time.Clock;
+import java.util.HashMap;
+import java.util.Map;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
@@ -65,6 +71,28 @@ public class EbookEventConfig {
             return new EbookChangedConsumer(ebookRepository, searchClient, vectorClient);
         }
 
+        @Bean
+        OutboxCleaner outboxCleaner(OutboxEventRepository outboxEventRepository, EbookEventProperties properties, Clock clock) {
+            return new OutboxCleaner(outboxEventRepository, properties, clock);
+        }
+
+        /**
+         * DLT 재처리기. 리스너와 같은 접속 설정에 그룹 ID만 바꾼 컨슈머를 실행할 때마다 새로 만듭니다.
+         * (KafkaConsumer는 여러 스레드가 함께 쓸 수 없어, 하나를 만들어 두고 돌려 쓰지 않습니다.)
+         */
+        @Bean
+        DeadLetterReplayer deadLetterReplayer(ConsumerFactory<?, ?> consumerFactory, KafkaTemplate<String, String> kafkaTemplate,
+                EbookEventProperties properties) {
+            Map<String, Object> config = new HashMap<>(consumerFactory.getConfigurationProperties());
+            config.put(ConsumerConfig.GROUP_ID_CONFIG, DeadLetterReplayer.GROUP_ID);
+            config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+            config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+            config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+            config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+            return new DeadLetterReplayer(() -> new KafkaConsumer<>(config), kafkaTemplate, EbookChangedEvent.TOPIC,
+                    EbookChangedEvent.TOPIC + DEAD_LETTER_SUFFIX, properties.sendTimeout());
+        }
+
         // 아직 보내지 못한 이벤트 수. 이 값이 계속 쌓이면 Kafka에 붙지 못하고 있다는 뜻입니다.
         // 게이지는 지표를 읽어 갈 때마다 값을 다시 계산합니다(여기서는 count 쿼리 한 번).
         @Bean
@@ -89,7 +117,7 @@ public class EbookEventConfig {
 
         /**
          * 컨슈머 오류 처리. 정해진 간격으로 정해진 횟수만큼 다시 시도하고, 그래도 실패하면 "{토픽}.DLT"로 보낸 뒤 다음 이벤트로 넘어갑니다.
-         * 실패한 이벤트 하나가 그 뒤의 이벤트를 영원히 막지 않게 하면서, 버리지도 않습니다. DLT에 쌓인 이벤트는 원인을 고친 뒤 다시 처리합니다.
+         * 실패한 이벤트 하나가 그 뒤의 이벤트를 영원히 막지 않게 하면서, 버리지도 않습니다. DLT에 쌓인 이벤트는 원인을 고친 뒤 관리자 화면에서 다시 처리합니다(DeadLetterReplayer).
          * 이 빈이 있으면 Spring Boot가 리스너 컨테이너에 자동으로 넣어 줍니다.
          */
         @Bean

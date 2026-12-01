@@ -47,6 +47,7 @@ flowchart LR
         A_ORDER --> A_ORDER_DETAIL["주문 상세 /admin/orders/{orderNo}"]
         ADMIN --> A_MEMBER["회원 관리 /admin/members"]
         ADMIN --> A_SALES["매출 요약 /admin/sales"]
+        ADMIN --> A_EVENT["이벤트 처리 현황 /admin/events"]
     end
 
     LOGIN --> HOME
@@ -85,6 +86,7 @@ flowchart LR
 | 28 | 쿠폰 관리 | GET `/admin/coupons?active=&keyword=`, GET `/admin/coupons/new`, POST `/admin/coupons`, POST `/admin/coupons/{id}/stop` | ADMIN | 목록(발급 중 여부, 이름 검색), 쿠폰 만들기, 발급 중지 |
 | 25 | 챗봇 계정 설정 | GET `/admin/chat-members`, POST `/admin/chat-members/{memberId}` | ADMIN | 계정별 사용 여부와 일일 토큰 한도, 오늘 사용량 |
 | 26 | 챗봇 사용량 | GET `/admin/chat-usage?date=`, POST `/admin/chat-usage/settings` | ADMIN | 날짜별 토큰과 추정 비용, 전체 중단 스위치, 기본·전체 한도 |
+| 29 | 이벤트 처리 현황 | GET `/admin/events`, POST `/admin/events/dead-letters/replay` | ADMIN | 아웃박스 발행 대기·발행 완료 건수, DLT에 남은 건수, [실패한 이벤트 다시 보내기] |
 | - | 에러 | `/error/403`, `/error/404`, `/error/500` | 전체 | |
 
 ### 전자책 상세 화면의 버튼 분기

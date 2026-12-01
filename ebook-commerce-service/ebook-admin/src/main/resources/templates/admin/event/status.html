@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/default}">
+<head>
+    <title>이벤트 처리 현황</title>
+</head>
+<body>
+<section layout:fragment="content">
+    <h1>이벤트 처리 현황</h1>
+    <p th:if="${message}" class="alert" th:text="${message}">처리 결과</p>
+    <p th:if="${errorMessage}" class="alert error" th:text="${errorMessage}">오류</p>
+    <p class="hint">전자책을 등록·수정하면 변경 이벤트가 아웃박스에 쌓이고, Kafka를 거쳐 검색 색인과 챗봇 추천용 임베딩에 반영됩니다.</p>
+    <p th:unless="${status.enabled()}" class="alert">이벤트를 쓰지 않는 설정입니다. 전자책을 저장한 직후에 바로 색인합니다.</p>
+    <ul class="stats">
+        <li><strong th:text="${status.pending()}">0</strong><span>발행 대기</span></li>
+        <li><strong th:text="${status.published()}">0</strong><span>발행 완료 (정리 전)</span></li>
+        <li th:if="${status.enabled()}">
+            <strong th:text="${status.deadLetters() != null ? status.deadLetters() : '-'}">0</strong><span>처리 실패 (DLT)</span>
+        </li>
+    </ul>
+    <p th:if="${status.kafkaUnavailable()}" class="alert error">Kafka에 연결하지 못해 처리 실패 건수를 알 수 없습니다. 발행 대기가 계속 늘면 Kafka 상태를 확인하세요.</p>
+    <th:block th:if="${status.hasDeadLetters()}">
+        <p class="hint">여러 번 다시 시도해도 처리하지 못한 이벤트가 있습니다. 검색 엔진이나 임베딩 모델 같은 실패 원인을 먼저 고친 뒤 다시 보내세요. 원인이 그대로면 다시 여기에 쌓입니다.</p>
+        <form th:action="@{/admin/events/dead-letters/replay}" method="post" class="inline">
+            <button type="submit">실패한 이벤트 다시 보내기</button>
+        </form>
+    </th:block>
+</section>
+</body>
+</html>

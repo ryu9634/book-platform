@@ -1,6 +1,7 @@
 # 로컬 개발용 compose. 비밀번호는 같은 폴더의 .env 파일에서 읽습니다. (.env.example 참고, .env는 git에 올리지 않음)
-#   docker compose up -d                    Oracle, Redis, Elasticsearch만 실행 (앱은 IDE에서 실행할 때)
-#   docker compose --profile app up -d      Oracle + Redis + Elasticsearch + 앱 4개 실행 (처음이거나 코드가 바뀌었으면 --build 추가)
+#   docker compose up -d                    Oracle, Redis, Elasticsearch, pgvector, Ollama만 실행 (앱은 IDE에서 실행할 때)
+#   docker compose --profile app up -d      위 인프라 + 앱 4개 실행
+# 처음 띄울 때 ollama-pull이 임베딩 모델(bge-m3, 약 1.2GB)을 내려받습니다. 다 받기 전에는 챗봇이 키워드 검색만 씁니다. (처음이거나 코드가 바뀌었으면 --build 추가)
 
 x-app-common: &app-common
   profiles: ["app"]
@@ -73,6 +74,51 @@ services:
       timeout: 5s
       retries: 30
 
+  # 챗봇 의미 검색(RAG)의 벡터 저장소. 서비스의 다른 데이터는 Oracle에 있고 여기에는 전자책 임베딩만 둡니다.
+  # 이 컴퓨터에 PostgreSQL이 이미 있을 수 있어 호스트 포트는 5433을 씁니다.
+  pgvector:
+    image: pgvector/pgvector:0.8.2-pg17
+    container_name: book-platform-pgvector
+    environment:
+      POSTGRES_DB: ebook_vector
+      POSTGRES_USER: ebook
+      POSTGRES_PASSWORD: ${PGVECTOR_PASSWORD:?.env에 PGVECTOR_PASSWORD를 설정하세요}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgvector-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ebook -d ebook_vector"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 임베딩 모델을 돌리는 Ollama. API 키가 필요 없습니다. 모델 파일은 볼륨에 남아 다시 받지 않습니다.
+  ollama:
+    image: ollama/ollama
+    container_name: book-platform-ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # 한 번 실행하고 끝나는 작업: 임베딩 모델이 없으면 내려받습니다. 이미 있으면 바로 끝납니다.
+  ollama-pull:
+    image: ollama/ollama
+    container_name: book-platform-ollama-pull
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "bge-m3"]
+    restart: "no"
+
   library-user:
     <<: *app-common
     build:
@@ -117,6 +163,11 @@ services:
       # 검색 엔진이 없어도 앱은 뜹니다(DB 검색으로 넘어감). 준비될 때까지 기다리지 않고 순서만 맞춥니다.
       elasticsearch:
         condition: service_started
+      # 벡터 저장소와 임베딩 모델도 없으면 챗봇이 키워드 검색만 씁니다. 순서만 맞춥니다.
+      pgvector:
+        condition: service_started
+      ollama:
+        condition: service_started
     build:
       context: ./ebook-commerce-service
       args:
@@ -134,6 +185,9 @@ services:
       DB_PASSWORD: ${EBOOK_DB_PASSWORD}
       REDIS_HOST: redis
       ELASTICSEARCH_URIS: http://elasticsearch:9200
+      PGVECTOR_URL: jdbc:postgresql://pgvector:5432/ebook_vector
+      PGVECTOR_PASSWORD: ${PGVECTOR_PASSWORD}
+      OLLAMA_BASE_URL: http://ollama:11434
       EBOOK_STORAGE_DIR: /data/ebook-files
       EBOOK_JWT_SECRET: ${EBOOK_JWT_SECRET:?.env에 EBOOK_JWT_SECRET을 설정하세요}
       # 도서관 서비스 API. 같은 compose 네트워크 안에서는 서비스 이름이 주소입니다.
@@ -150,6 +204,11 @@ services:
         condition: service_healthy
       # 검색 엔진이 없어도 앱은 뜹니다(DB 검색으로 넘어감). 준비될 때까지 기다리지 않고 순서만 맞춥니다.
       elasticsearch:
+        condition: service_started
+      # 벡터 저장소와 임베딩 모델도 없으면 챗봇이 키워드 검색만 씁니다. 순서만 맞춥니다.
+      pgvector:
+        condition: service_started
+      ollama:
         condition: service_started
     build:
       context: ./ebook-commerce-service
@@ -168,6 +227,9 @@ services:
       DB_PASSWORD: ${EBOOK_DB_PASSWORD}
       REDIS_HOST: redis
       ELASTICSEARCH_URIS: http://elasticsearch:9200
+      PGVECTOR_URL: jdbc:postgresql://pgvector:5432/ebook_vector
+      PGVECTOR_PASSWORD: ${PGVECTOR_PASSWORD}
+      OLLAMA_BASE_URL: http://ollama:11434
       EBOOK_STORAGE_DIR: /data/ebook-files
       EBOOK_ADMIN_LOGIN_ID: ${EBOOK_ADMIN_LOGIN_ID:-}
       EBOOK_ADMIN_PASSWORD: ${EBOOK_ADMIN_PASSWORD:-}
@@ -176,4 +238,6 @@ volumes:
   oracle-data:
   redis-data:
   elasticsearch-data:
+  pgvector-data:
+  ollama-data:
   ebook-files:

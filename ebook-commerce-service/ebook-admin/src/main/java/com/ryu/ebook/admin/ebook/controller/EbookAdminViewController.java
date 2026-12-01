@@ -51,6 +51,19 @@ public class EbookAdminViewController {
         return "redirect:/admin/ebooks";
     }
 
+    // 챗봇의 의미 검색용 임베딩을 다시 만듭니다. 임베딩 모델을 바꿨거나 추천 결과가 실제와 다를 때 누릅니다.
+    @PostMapping("/reindex-vectors")
+    public String reindexVectors(RedirectAttributes redirectAttributes) {
+        try {
+            long count = ebookAdminService.reindexVectors();
+            redirectAttributes.addFlashAttribute("message", "챗봇 추천용 임베딩을 다시 만들었습니다. (" + count + "권)");
+        } catch (SearchUnavailableException e) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "벡터 저장소나 임베딩 모델에 연결할 수 없어 임베딩을 만들지 못했습니다.");
+        }
+        return "redirect:/admin/ebooks";
+    }
+
     @GetMapping("/new")
     public String registerForm(Model model) {
         return renderForm(new EbookForm(), null, model);

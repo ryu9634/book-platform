@@ -30,7 +30,29 @@ spring:
     connection-timeout: 1s
     socket-timeout: 3s
 
+  # 임베딩 모델(Ollama). 전자책 소개와 챗봇 질문을 벡터로 바꿉니다. API 키가 필요 없고 한국어를 지원하는 bge-m3를 씁니다.
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      embedding:
+        options:
+          model: ${EBOOK_EMBEDDING_MODEL:bge-m3}
+      init:
+        # 앱이 시작할 때 모델을 내려받지 않습니다. Ollama가 꺼져 있어도 앱은 떠야 하기 때문입니다.
+        # 모델은 docker compose의 ollama-pull 서비스가 받아 둡니다.
+        pull-model-strategy: never
+
 ebook:
+  # 챗봇 의미 검색(RAG)용 벡터 저장소(PostgreSQL + pgvector). false면 키워드 검색만 씁니다.
+  vector:
+    enabled: ${EBOOK_VECTOR_ENABLED:true}
+    url: ${PGVECTOR_URL:jdbc:postgresql://localhost:5433/ebook_vector}
+    username: ${PGVECTOR_USERNAME:ebook}
+    password: ${PGVECTOR_PASSWORD:}
+    table: ebook_vector
+    # bge-m3의 벡터 길이. 임베딩 모델을 바꾸면 이 값을 맞추고 테이블을 지운 뒤 다시 색인합니다.
+    dimensions: 1024
+    similarity-threshold: 0.5
   # 전자책 검색. false면 검색 엔진 없이 DB의 LIKE 검색만 씁니다.
   search:
     enabled: ${EBOOK_SEARCH_ENABLED:true}

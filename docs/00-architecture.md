@@ -48,12 +48,13 @@
 | Session | Spring Session + Redis 7 (ebook 서비스) | 화면 로그인 세션을 Redis에 저장. 한 계정 한 로그인 |
 | Cache | Spring Cache + Redis (ebook 회원 앱) | 메인 화면 목록, 분류. 관리자 앱이 변경 후 삭제 |
 | Search | Elasticsearch 9 + Nori (ebook 서비스) | 전자책 검색. 공식 Java 클라이언트. 실패하면 DB 검색으로 대체 |
+| Vector | PostgreSQL 17 + pgvector, Spring AI `PgVectorStore`, Ollama `bge-m3` (ebook 서비스) | 챗봇의 의미 검색(RAG). 전자책 임베딩만 저장 |
 | Validation | spring-boot-starter-validation | |
 | API 문서 | springdoc-openapi | /swagger-ui.html |
-| Test | JUnit 5, Mockito, Testcontainers(Oracle `gvenzl/oracle-free:23-slim`, Redis, Elasticsearch) | Boot 4에서는 `@MockBean` 대신 `@MockitoBean` |
+| Test | JUnit 5, Mockito, Testcontainers(Oracle `gvenzl/oracle-free:23-slim`, Redis, Elasticsearch, pgvector) | Boot 4에서는 `@MockBean` 대신 `@MockitoBean` |
 | Build | Gradle 9 (Groovy DSL), Gradle Wrapper | |
 | CI | GitHub Actions | build + test |
-| AI | Spring AI 2.0.x + Anthropic Claude (`spring-ai-starter-model-anthropic`) | ebook 회원 앱의 도서 추천 챗봇. Boot 4.0~4.1 호환 라인(2.1.x는 Boot 4.2 기준). 도구 호출로 DB를 찾고, 답변은 SSE로 흘려 보냅니다(가상 스레드). 벡터 검색(Oracle 23 VECTOR)은 다음 단계 |
+| AI | Spring AI 2.0.x + Anthropic Claude (`spring-ai-starter-model-anthropic`) | ebook 회원 앱의 도서 추천 챗봇. Boot 4.0~4.1 호환 라인(2.1.x는 Boot 4.2 기준). 도구 호출로 DB를 찾고, 답변은 SSE로 흘려 보냅니다(가상 스레드). 후보 검색은 키워드 검색과 벡터 검색을 합칩니다 |
 
 ## 3. 모듈과 패키지 구조 (두 서비스 공통)
 
@@ -159,6 +160,20 @@ DB 설계, 엔티티, 계층, 예외, 트랜잭션, 테스트, Git 등 두 서�
 - 장애 대비: 검색 엔진을 쓸 수 없으면(연결 1초, 응답 3초 제한) DB의 LIKE 검색으로 넘어갑니다. `ebook.search.enabled=false`(환경 변수 `EBOOK_SEARCH_ENABLED`)로 아예 끌 수도 있습니다.
 - 서비스는 `EbookSearchClient` 인터페이스만 압니다. Spring Data Elasticsearch(Repository) 없이 공식 Java 클라이언트를 직접 써서 색인 설정과 쿼리를 그대로 다룹니다.
 - 관리자 화면의 전자책 검색은 그대로 DB를 씁니다(모든 상태를 정확히 찾아야 하고 방금 등록한 책이 바로 보여야 함). 도서관 서비스의 도서 검색도 아직 DB입니다.
+
+### 챗봇 의미 검색, RAG (ebook 서비스: pgvector + Ollama)
+- 챗봇은 추천할 책을 모델의 기억이 아니라 검색 도구(`searchEbooks`)로 우리 데이터에서 찾습니다. 키워드 검색만으로는 "퇴사하고 싶을 때 읽을 책"처럼 낱말이 겹치지 않는 질문에 후보가 나오지 않아, 뜻이 가까운 책을 찾는 의미 검색을 더했습니다.
+- **하이브리드 검색**: 키워드 검색(Elasticsearch)과 의미 검색(pgvector)을 둘 다 하고, 결과를 한 개씩 번갈아 놓습니다. 제목이나 저자를 정확히 말한 질문은 키워드 쪽이, 상황을 설명한 질문은 의미 쪽이 잡습니다. 한쪽이 죽으면 남은 쪽으로 답하고, 둘 다 쓸 수 없으면 DB의 LIKE 검색으로 넘어갑니다.
+- **저장소 분리**: 주문·회원 같은 서비스 데이터는 Oracle에 그대로 두고, PostgreSQL에는 전자책 임베딩만 둡니다(`ebook_vector` 테이블). 벡터 저장소는 DB를 따라가는 사본이라 언제든 지우고 다시 만들 수 있습니다.
+  - PostgreSQL 연결 풀은 `DataSource` 빈으로 등록하지 않고 감싸서 둡니다. `DataSource` 빈이 하나 더 생기면 Spring Boot가 Oracle용 `DataSource`를 자동으로 만들지 않기 때문입니다.
+  - 벡터 저장소에는 처음 쓸 때 연결합니다. 앱이 뜰 때 연결하면 PostgreSQL이 죽어 있을 때 앱 전체가 뜨지 못합니다.
+- **임베딩**: Ollama의 `bge-m3`(1024차원, 한국어 지원, API 키 불필요). 채팅 모델은 Anthropic, 임베딩 모델은 Ollama라 `spring.ai.model.chat`과 `spring.ai.model.embedding`으로 어느 쪽을 쓸지 정해 둡니다. 정하지 않으면 `ChatModel` 빈이 둘이 되어 `ChatClient`를 만들 때 모호해집니다.
+- **문서**: 전자책 한 권이 문서 하나입니다(제목, 저자, 출판사, 소개를 합친 글). 소개가 길어야 4,000자라 조각으로 나누지 않습니다. 문서 ID는 전자책 ID로 만든 고정 UUID라 다시 색인하면 덮어씁니다. 메타데이터에는 전자책 ID와 판매 상태를 넣고, 검색할 때 판매 중인 책만 거릅니다.
+- **필터**: 메타데이터 조건은 문자열을 이어 붙이지 않고 `FilterExpressionBuilder`로 만듭니다.
+- **색인 갱신**: 관리자 앱이 전자책을 등록·수정·상태 변경하면 커밋 뒤에 임베딩합니다. 임베딩은 외부 모델 호출이라 트랜잭션 안에서 하지 않습니다(모델이 느리면 DB 커넥션을 오래 붙잡음). 실패해도 DB 작업은 되돌리지 않고, 전자책 관리 화면의 "챗봇 추천용 임베딩 다시 만들기"로 맞춥니다.
+- **가져온 ID는 DB에서 다시 읽습니다.** 키워드 검색과 같은 원칙입니다. 그 사이 숨겨진 책은 빠지고 가격은 항상 최신입니다.
+- 테스트는 실제 pgvector 컨테이너를 쓰고, 임베딩 모델만 결과가 고정된 대역(`KeywordEmbeddingModel`)으로 바꿉니다. 대역은 뜻을 이해하지 못하므로 "의미가 가까운 책이 실제로 나오는지"는 Ollama를 띄운 로컬에서 확인합니다.
+- `ebook.vector.enabled=false`(환경 변수 `EBOOK_VECTOR_ENABLED`)로 끌 수 있습니다.
 
 - user 앱과 admin 앱은 세션을 공유하지 않습니다. 관리자는 admin 앱에서 따로 로그인합니다.
 - 계정은 같은 MEMBER 테이블을 쓰고, admin 앱은 ROLE이 ADMIN인 회원만 로그인을 허용합니다. 일반 회원 아이디는 "없는 계정"과 똑같이 거부합니다.

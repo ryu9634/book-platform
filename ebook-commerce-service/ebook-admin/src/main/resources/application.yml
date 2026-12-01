@@ -90,6 +90,9 @@ ebook:
     send-timeout: 5s
     retry-interval: 1s
     max-retries: 3
+    # 발행을 마친 아웃박스 이벤트는 7일 뒤 지웁니다. 매일 새벽 3시 30분에 정리합니다.
+    outbox-retention: 7d
+    outbox-cleanup-cron: "0 30 3 * * *"
   # 정기 작업 (관리자 앱에서만 실행)
   schedule:
     enabled: true

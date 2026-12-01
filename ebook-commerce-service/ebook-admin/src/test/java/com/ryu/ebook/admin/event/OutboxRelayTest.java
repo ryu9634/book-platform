@@ -42,7 +42,7 @@ class OutboxRelayTest {
     private final KafkaTemplate<String, String> kafkaTemplate = mock(KafkaTemplate.class);
     private final OutboxRelay relay = new OutboxRelay(repository, kafkaTemplate,
             new TransactionTemplate(mock(PlatformTransactionManager.class)),
-            new EbookEventProperties(true, 100, Duration.ofSeconds(1), Duration.ofSeconds(1), 3), Clock.fixed(NOW, ZONE));
+            new EbookEventProperties(true, 100, Duration.ofSeconds(1), Duration.ofSeconds(1), 3, Duration.ofDays(7)), Clock.fixed(NOW, ZONE));
 
     private OutboxEvent first;
     private OutboxEvent second;

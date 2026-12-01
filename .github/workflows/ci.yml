@@ -1,4 +1,4 @@
-# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle(ebook은 Redis, Elasticsearch도) 컨테이너를 띄웁니다(러너에 Docker 있음).
+# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle(ebook은 Redis, Elasticsearch, pgvector도) 컨테이너를 띄웁니다(러너에 Docker 있음).
 name: CI
 
 on:
@@ -50,6 +50,11 @@ jobs:
       - name: Pull Elasticsearch image
         if: matrix.service == 'ebook-commerce-service'
         run: docker pull elasticsearch:9.4.8
+
+      # ebook 서비스의 의미 검색 통합 테스트가 쓰는 PostgreSQL + pgvector. 임베딩 모델은 테스트용 대역을 써서 Ollama는 띄우지 않습니다.
+      - name: Pull pgvector image
+        if: matrix.service == 'ebook-commerce-service'
+        run: docker pull pgvector/pgvector:0.8.2-pg17
 
       - name: Build and test
         run: ./gradlew build --no-daemon --console=plain

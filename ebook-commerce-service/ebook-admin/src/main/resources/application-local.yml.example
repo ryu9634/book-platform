@@ -12,6 +12,9 @@ ebook:
   admin:
     initial-login-id:
     initial-password:
+  # 챗봇 의미 검색용 벡터 저장소(pgvector) 비밀번호. 루트 .env의 PGVECTOR_PASSWORD와 같은 값을 직접 넣습니다.
+  vector:
+    password:
 
 logging:
   level:

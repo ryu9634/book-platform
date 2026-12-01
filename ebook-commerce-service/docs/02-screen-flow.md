@@ -73,7 +73,7 @@ flowchart LR
 | 14 | 리뷰 작성/수정 | GET/POST `/ebooks/{id}/reviews/new`, `/reviews/{id}/edit` | USER (구매자) | 별점, 내용 |
 | 15 | 내 정보 | GET `/members/me` | USER | 기본 정보, 비밀번호 변경 |
 | 16 | 관리자 홈 | GET `/admin` | ADMIN | 오늘 주문 수, 매출, 환불 대기 |
-| 17 | 전자책 관리 | GET `/admin/ebooks`, POST `/admin/ebooks/reindex` | ADMIN | 목록, 상태 변경(판매/중지/숨김), 검색 색인 다시 만들기 |
+| 17 | 전자책 관리 | GET `/admin/ebooks`, POST `/admin/ebooks/reindex`, POST `/admin/ebooks/reindex-vectors` | ADMIN | 목록, 상태 변경(판매/중지/숨김), 검색 색인 다시 만들기, 챗봇 추천용 임베딩 다시 만들기 |
 | 18 | 전자책 등록/수정 | GET/POST `/admin/ebooks/new`, `/admin/ebooks/{id}/edit` | ADMIN | 서지, 가격, 표지 URL, 파일 업로드(multipart) |
 | 19 | 주문 관리 | GET `/admin/orders?status=&from=&to=` | ADMIN | 전체 주문 조회 |
 | 20 | 주문 상세(관리자) | GET `/admin/orders/{orderNo}` | ADMIN | 결제 정보, 강제 환불 |

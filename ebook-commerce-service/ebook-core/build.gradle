@@ -25,6 +25,12 @@ dependencies {
 	// 전자책 검색 엔진(Elasticsearch) 클라이언트. 색인은 관리자 앱이, 검색은 회원 앱이 하므로 core에 둡니다.
 	// Spring Data Elasticsearch(Repository) 없이 공식 Java 클라이언트만 씁니다. 색인 설정과 검색 쿼리를 직접 다루기 위해서입니다.
 	api 'org.springframework.boot:spring-boot-starter-elasticsearch'
+	// 챗봇의 의미 검색(RAG). 전자책 소개를 임베딩해 PostgreSQL(pgvector)에 저장하고, 질문과 뜻이 가까운 책을 찾습니다.
+	// 색인은 관리자 앱이, 검색은 회원 앱이 하므로 core에 둡니다. Spring AI 2.0.x가 Spring Boot 4.1에 맞는 라인입니다.
+	api platform('org.springframework.ai:spring-ai-bom:2.0.2')
+	api 'org.springframework.ai:spring-ai-pgvector-store'
+	api 'org.springframework.ai:spring-ai-starter-model-ollama'
+	runtimeOnly 'org.postgresql:postgresql'
 	// 비밀번호 해시(BCrypt)는 user, admin 앱이 함께 쓰므로 core에 둡니다. 웹 보안 기능은 포함하지 않습니다.
 	api 'org.springframework.security:spring-security-crypto'
 

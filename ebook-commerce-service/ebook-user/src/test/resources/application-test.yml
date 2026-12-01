@@ -7,6 +7,8 @@ spring:
       api-key: test-api-key
 
 ebook:
+  vector:
+    enabled: false  # 의미 검색 없이 키워드 검색만 씁니다.
   search:
     enabled: false  # 검색 엔진 없이 DB 검색으로 동작합니다.
   jwt:

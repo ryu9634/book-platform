@@ -10,6 +10,7 @@ import com.ryu.ebook.ebook.domain.Ebook;
 import com.ryu.ebook.ebook.domain.EbookStatus;
 import com.ryu.ebook.ebook.repository.EbookRepository;
 import com.ryu.ebook.ebook.search.EbookSearchIndexer;
+import com.ryu.ebook.ebook.vector.EbookVectorIndexer;
 import com.ryu.ebook.ebook.storage.EbookFileStorage;
 import com.ryu.ebook.global.exception.BusinessException;
 import com.ryu.ebook.global.exception.ErrorCode;
@@ -37,6 +38,7 @@ public class EbookAdminService {
     private final EbookFileStorage fileStorage;
     private final CatalogCacheEvictor catalogCacheEvictor;
     private final EbookSearchIndexer searchIndexer;
+    private final EbookVectorIndexer vectorIndexer;
 
     public Page<AdminEbookResponse> search(EbookStatus status, String keyword, Pageable pageable) {
         var statuses = status == null ? EnumSet.allOf(EbookStatus.class) : EnumSet.of(status);
@@ -72,6 +74,7 @@ public class EbookAdminService {
         Long id = ebookRepository.save(ebook).getId();
         catalogCacheEvictor.evictEbookDependentCaches();
         searchIndexer.indexAfterCommit(ebook);
+        vectorIndexer.indexAfterCommit(ebook);
         log.info("ebook registered. ebookId={}", id);
         return id;
     }
@@ -85,6 +88,7 @@ public class EbookAdminService {
                 form.getPublishedDate());
         catalogCacheEvictor.evictEbookDependentCaches();
         searchIndexer.indexAfterCommit(ebook);
+        vectorIndexer.indexAfterCommit(ebook);
         log.info("ebook updated. ebookId={}", ebookId);
     }
 
@@ -95,6 +99,7 @@ public class EbookAdminService {
         catalogCacheEvictor.evictEbookDependentCaches();
         // 상태도 색인에 있습니다. 숨긴 전자책이 검색에 나오지 않게 다시 색인합니다.
         searchIndexer.indexAfterCommit(ebook);
+        vectorIndexer.indexAfterCommit(ebook);
         log.info("ebook status changed. ebookId={}, status={}", ebookId, status);
     }
 
@@ -103,6 +108,12 @@ public class EbookAdminService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public long reindexSearch() {
         return searchIndexer.reindexAll();
+    }
+
+    // 저장된 임베딩을 모두 지우고 다시 만듭니다. 전자책마다 임베딩 모델을 부르므로 권수에 비례해 오래 걸립니다.
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public long reindexVectors() {
+        return vectorIndexer.reindexAll();
     }
 
     // 파일을 먼저 디스크에 저장한 뒤 키를 기록합니다. 기록이 실패하면 디스크에 남은 파일은 참조되지 않는 파일로 남습니다.

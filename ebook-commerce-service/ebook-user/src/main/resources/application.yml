@@ -24,6 +24,11 @@ spring:
         repository-type: indexed
 
   ai:
+    # 채팅 모델은 Anthropic, 임베딩 모델은 Ollama입니다. Ollama 스타터도 채팅 모델 빈을 만들 수 있어서,
+    # 어느 쪽을 쓸지 정해 두지 않으면 ChatModel 빈이 둘이 되어 ChatClient를 만들 때 모호해집니다.
+    model:
+      chat: anthropic
+      embedding: ollama
     anthropic:
       # API 키는 환경변수로만 넣습니다. 비어 있으면 챗봇만 "설정되지 않음"으로 동작하고 다른 기능은 그대로 뜹니다.
       api-key: ${EBOOK_ANTHROPIC_API_KEY:}

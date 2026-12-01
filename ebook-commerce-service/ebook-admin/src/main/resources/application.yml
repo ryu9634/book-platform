@@ -10,6 +10,11 @@ spring:
     import: classpath:application-core.yml
   profiles:
     default: local
+  # 관리자 앱은 전자책을 임베딩해 저장만 합니다. 채팅 모델은 쓰지 않습니다.
+  ai:
+    model:
+      chat: none
+      embedding: ollama
   data:
     redis:
       host: ${REDIS_HOST:localhost}

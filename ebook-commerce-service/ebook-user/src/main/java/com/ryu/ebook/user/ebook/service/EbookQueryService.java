@@ -10,6 +10,7 @@ import com.ryu.ebook.ebook.search.EbookSearchCondition;
 import com.ryu.ebook.ebook.search.EbookSearchProperties;
 import com.ryu.ebook.ebook.search.EbookSearchResult;
 import com.ryu.ebook.ebook.search.SearchUnavailableException;
+import com.ryu.ebook.ebook.vector.EbookVectorClient;
 import com.ryu.ebook.global.exception.BusinessException;
 import com.ryu.ebook.global.exception.ErrorCode;
 import com.ryu.ebook.user.ebook.dto.CategoryOption;
@@ -19,6 +20,7 @@ import com.ryu.ebook.user.ebook.dto.EbookSummaryResponse;
 import com.ryu.ebook.user.ebook.dto.PurchaseState;
 import java.util.Collection;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,6 +55,7 @@ public class EbookQueryService {
     private final CartRepository cartRepository;
     private final EbookSearchClient ebookSearchClient;
     private final EbookSearchProperties searchProperties;
+    private final EbookVectorClient ebookVectorClient;
 
     /**
      * 전자책 목록과 검색.
@@ -109,7 +112,7 @@ public class EbookQueryService {
 
     // 챗봇 추천 후보. 회원이 바로 살 수 있어야 의미가 있으므로 판매 중인 책만 고릅니다.
     // 목록 화면과 달리 소개 글까지 검색하고, 모델에 넘길 개수를 상한으로 묶습니다.
-    // 검색 엔진에서는 낱말이 하나만 맞아도 후보로 올립니다(많이 맞을수록 위). 모델이 "번아웃 위로 에세이"처럼
+    // 키워드 검색에서는 낱말이 하나만 맞아도 후보로 올립니다(많이 맞을수록 위). 모델이 "번아웃 위로 에세이"처럼
     // 여러 낱말을 한꺼번에 넘기는데, 전부 들어 있는 책만 찾으면 후보가 거의 나오지 않기 때문입니다.
     public List<EbookSummaryResponse> searchForRecommendation(String keyword, Long categoryId, int size) {
         String normalized = keyword == null || keyword.isBlank() ? null : keyword.trim();
@@ -121,18 +124,68 @@ public class EbookQueryService {
                 .toList();
     }
 
+    /**
+     * 추천 후보는 두 가지 검색을 합칩니다(하이브리드 검색).
+     * - 키워드 검색(Elasticsearch): 제목, 저자처럼 낱말이 그대로 맞는 책을 정확히 찾습니다.
+     * - 의미 검색(pgvector): "퇴사하고 싶을 때 읽을 책"처럼 낱말이 겹치지 않아도 소개 글의 뜻이 가까운 책을 찾습니다.
+     * 두 결과를 번갈아 놓아 한쪽에 치우치지 않게 하고, 내용은 DB에서 읽습니다.
+     * 둘 중 하나가 죽어도 남은 쪽으로 답하고, 둘 다 쓸 수 없으면 DB의 LIKE 검색으로 넘어갑니다.
+     */
     private List<Ebook> findRecommendationCandidates(String keyword, Long categoryId, int size, Set<EbookStatus> statuses) {
         if (keyword != null) {
-            try {
-                EbookSearchCondition condition = new EbookSearchCondition(keyword, categoryId, statuses, true, false);
-                return loadInOrder(ebookSearchClient.search(condition, 0, size).ebookIds(), statuses);
-            } catch (SearchUnavailableException e) {
-                log.warn("search engine unavailable. fallback to database. cause={}", e.getMessage());
+            List<Long> byKeyword = searchByKeyword(keyword, categoryId, size, statuses);
+            List<Long> byMeaning = searchByMeaning(keyword, categoryId, size, statuses);
+            if (byKeyword != null || byMeaning != null) {
+                List<Long> merged = interleave(byKeyword == null ? List.of() : byKeyword,
+                        byMeaning == null ? List.of() : byMeaning, size);
+                return loadInOrder(merged, statuses);
             }
         }
         return ebookRepository
                 .searchIncludingDescription(statuses, keyword, categoryId, PageRequest.of(0, size, EbookSort.POPULAR.sort()))
                 .getContent();
+    }
+
+    // 쓸 수 없으면 null(결과 없음인 빈 목록과 구분합니다).
+    private List<Long> searchByKeyword(String keyword, Long categoryId, int size, Set<EbookStatus> statuses) {
+        try {
+            EbookSearchCondition condition = new EbookSearchCondition(keyword, categoryId, statuses, true, false);
+            return ebookSearchClient.search(condition, 0, size).ebookIds();
+        } catch (SearchUnavailableException e) {
+            log.warn("search engine unavailable. cause={}", e.getMessage());
+            return null;
+        }
+    }
+
+    // 벡터 저장소에는 분류를 넣지 않았습니다. 분류로 좁힌 검색은 뜻이 가까운 책을 넉넉히 받아 DB의 분류로 거릅니다.
+    private List<Long> searchByMeaning(String query, Long categoryId, int size, Set<EbookStatus> statuses) {
+        try {
+            List<Long> ids = ebookVectorClient.searchSimilar(query, statuses, categoryId == null ? size : size * 3);
+            if (categoryId == null || ids.isEmpty()) {
+                return ids;
+            }
+            Set<Long> inCategory = ebookRepository.findAllById(ids).stream()
+                    .filter(ebook -> categoryId.equals(ebook.getCategoryId()))
+                    .map(Ebook::getId).collect(Collectors.toSet());
+            return ids.stream().filter(inCategory::contains).limit(size).toList();
+        } catch (SearchUnavailableException e) {
+            log.warn("vector search unavailable. cause={}", e.getMessage());
+            return null;
+        }
+    }
+
+    // 두 목록을 한 개씩 번갈아 놓습니다. 양쪽에 다 있는 책은 먼저 나온 자리에 한 번만 둡니다.
+    static List<Long> interleave(List<Long> first, List<Long> second, int limit) {
+        LinkedHashSet<Long> merged = new LinkedHashSet<>();
+        for (int i = 0; i < Math.max(first.size(), second.size()) && merged.size() < limit; i++) {
+            if (i < first.size()) {
+                merged.add(first.get(i));
+            }
+            if (i < second.size() && merged.size() < limit) {
+                merged.add(second.get(i));
+            }
+        }
+        return List.copyOf(merged);
     }
 
     // 챗봇이 추천한 책을 ID로 다시 읽습니다. 그 사이 숨김으로 바뀐 책은 보여 주지 않습니다.

@@ -27,9 +27,11 @@ public class EbookSearchTools {
 
     @Tool(description = """
             판매 중인 전자책을 검색한다. 추천할 책은 반드시 이 도구로 찾고, 결과에 없는 책은 추천하지 않는다.
-            검색어는 제목, 저자, 소개 글에서 찾는다. 한 질문에 쓸 수 있는 검색 횟수는 제한되어 있다.""")
+            제목, 저자, 소개 글에서 낱말이 맞는 책과, 낱말이 달라도 소개 글의 뜻이 가까운 책을 함께 찾는다.
+            한 질문에 쓸 수 있는 검색 횟수는 제한되어 있다.""")
     public EbookSearchResult searchEbooks(
-            @ToolParam(description = "검색어. 책 제목, 저자 이름, 또는 분야를 나타내는 낱말 하나나 둘") String keyword,
+            @ToolParam(description = "검색어. 책 제목이나 저자 이름, 또는 찾는 책을 설명하는 짧은 말(예: 번아웃을 겪는 직장인을 위한 책)")
+            String keyword,
             @ToolParam(description = "분류 번호. 특정 분류로 좁힐 때만 쓰고 모르면 비워 둔다", required = false)
             Long categoryId,
             ToolContext toolContext) {

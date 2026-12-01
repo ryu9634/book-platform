@@ -35,7 +35,8 @@ public class OrderQueryService {
     private final Clock clock;
 
     public CheckoutResponse checkout(Long memberId, Collection<Long> ebookIds) {
-        return CheckoutResponse.of(orderService.orderableEbooks(memberId, ebookIds));
+        return CheckoutResponse.of(orderService.orderableEbooks(memberId, ebookIds),
+                totalAmount -> orderService.usableCoupons(memberId, totalAmount));
     }
 
     // 주문 목록의 항목(컬렉션)은 fetch join 대신 default_batch_fetch_size로 한 번에 가져옵니다(페이징과 컬렉션 fetch join은 함께 쓰지 않음).

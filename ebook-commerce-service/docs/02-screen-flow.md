@@ -63,7 +63,7 @@ flowchart LR
 | 4 | 로그인 | GET/POST `/login` | 전체 | Form Login |
 | 5 | 회원가입 | GET/POST `/members/new` | 전체 | 가입 시 CART 자동 생성 |
 | 6 | 장바구니 | GET `/cart` | USER | 담긴 항목, 합계, 항목 삭제, 선택 주문 |
-| 7 | 주문서 | GET `/orders/checkout?itemIds=` 또는 `?ebookId=` | USER | 주문 항목 확인, 결제 수단 선택, 합계. POST로 주문 생성(PENDING) |
+| 7 | 주문서 | GET `/orders/checkout?itemIds=` 또는 `?ebookId=` | USER | 주문 항목 확인, 결제 수단 선택, 쓸 수 있는 내 쿠폰 선택(쿠폰별 할인액 표시), 합계. POST로 주문 생성(PENDING) |
 | 8 | 결제 | GET `/orders/{orderNo}/payment` | USER | Mock PG 화면: [결제 승인] [결제 실패 시뮬레이션] [취소] |
 | 9 | 주문 완료 | GET `/orders/{orderNo}/complete` | USER | 주문번호, 결제 금액, [내 서재로] |
 | 10 | 주문 내역 | GET `/orders` | USER | 주문 목록, 상태, 페이징 |
@@ -137,7 +137,7 @@ STOP_SALE / HIDDEN       → "판매 중지된 도서입니다" (보유자는 �
 | GET | `/api/v1/ebooks`, `/api/v1/ebooks/{id}` | 전체 | 목록(검색, 정렬, 페이징), 상세 |
 | GET | `/api/v1/ebooks/{id}/reviews?cursor=&size=` | 전체 | 리뷰 목록(최신순, 커서 방식). 응답의 `nextCursor`를 다음 요청의 `cursor`로 넘김 |
 | GET/POST/DELETE | `/api/v1/cart`, `/api/v1/cart/items`, `/api/v1/cart/items/{id}` | USER | 장바구니 |
-| POST | `/api/v1/orders` | USER | 주문 생성 `{ ebookIds[], method }` |
+| POST | `/api/v1/orders` | USER | 주문 생성 `{ ebookIds[], method, memberCouponId? }`. 쓸 수 없는 쿠폰 400 `CP006` |
 | GET | `/api/v1/orders`, `/api/v1/orders/{orderNo}` | USER | 주문 내역, 상세 |
 | POST | `/api/v1/orders/{orderNo}/payment/approve` | USER | 결제 승인 |
 | POST | `/api/v1/orders/{orderNo}/cancel` | USER | PENDING 주문 취소 |

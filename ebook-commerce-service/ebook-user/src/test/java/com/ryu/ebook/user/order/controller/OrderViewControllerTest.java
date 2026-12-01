@@ -68,12 +68,14 @@ class OrderViewControllerTest {
     @DisplayName("주문서는 고른 전자책과 합계를 보여 주고, 주문할 수 없으면 장바구니로 돌아가 이유를 보여 준다")
     void checkout() throws Exception {
         given(orderQueryService.checkout(5L, List.of(1L)))
-                .willReturn(new CheckoutResponse(List.of(new CheckoutResponse.Line(1L, "이펙티브 자바", 36000, 32400)), 32400));
+                .willReturn(new CheckoutResponse(List.of(new CheckoutResponse.Line(1L, "이펙티브 자바", 36000, 32400)), 32400,
+                        List.of(new CheckoutResponse.CouponOption(9L, "3천원 쿠폰", 3000))));
         given(orderQueryService.checkout(5L, List.of(2L))).willThrow(new BusinessException(ErrorCode.ALREADY_OWNED));
 
         mockMvc.perform(get("/orders/checkout").param("ebookIds", "1").with(user(loginMember)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("결제 금액 32,400원")));
+                .andExpect(content().string(containsString("결제 금액 32,400원")))
+                .andExpect(content().string(containsString("3천원 쿠폰 (-3,000원)")));
         mockMvc.perform(get("/orders/checkout").param("ebookIds", "2").with(user(loginMember)))
                 .andExpect(redirectedUrl("/cart"))
                 .andExpect(flash().attribute("errorMessage", "이미 내 서재에 있는 전자책입니다."));
@@ -82,7 +84,10 @@ class OrderViewControllerTest {
     @Test
     @DisplayName("주문을 만들면 결제 화면으로 가고, 승인되면 완료 화면, 실패하면 결제 화면으로 돌아가 사유를 보여 준다")
     void 주문_결제() throws Exception {
-        given(orderService.create(5L, List.of(1L), PaymentMethod.MOCK)).willReturn("20261104-000001");
+        given(orderService.create(5L, List.of(1L), PaymentMethod.MOCK, null)).willReturn("20261104-000001");
+        given(orderService.create(5L, List.of(1L), PaymentMethod.MOCK, 9L)).willReturn("20261104-000002");
+        given(orderService.create(5L, List.of(1L), PaymentMethod.MOCK, 8L))
+                .willThrow(new BusinessException(ErrorCode.COUPON_NOT_USABLE, "이미 사용했거나 만료된 쿠폰입니다."));
         given(paymentService.approve(5L, "20261104-000001", false))
                 .willReturn(new PaymentService.PaymentOutcome(true, null));
         given(paymentService.approve(5L, "20261104-000001", true))
@@ -90,6 +95,14 @@ class OrderViewControllerTest {
 
         mockMvc.perform(post("/orders").with(user(loginMember)).with(csrf()).param("ebookIds", "1"))
                 .andExpect(redirectedUrl("/orders/20261104-000001/payment"));
+        // 쿠폰을 고르면 쿠폰 ID가 함께 넘어가고, 쓸 수 없는 쿠폰이면 장바구니로 돌아가 이유를 보여 준다
+        mockMvc.perform(post("/orders").with(user(loginMember)).with(csrf()).param("ebookIds", "1")
+                        .param("memberCouponId", "9"))
+                .andExpect(redirectedUrl("/orders/20261104-000002/payment"));
+        mockMvc.perform(post("/orders").with(user(loginMember)).with(csrf()).param("ebookIds", "1")
+                        .param("memberCouponId", "8"))
+                .andExpect(redirectedUrl("/cart"))
+                .andExpect(flash().attribute("errorMessage", "이미 사용했거나 만료된 쿠폰입니다."));
         mockMvc.perform(post("/orders/20261104-000001/payment/approve").with(user(loginMember)).with(csrf()))
                 .andExpect(redirectedUrl("/orders/20261104-000001/complete"));
         mockMvc.perform(post("/orders/20261104-000001/payment/approve").with(user(loginMember)).with(csrf())

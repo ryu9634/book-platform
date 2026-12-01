@@ -16,6 +16,7 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -42,7 +43,7 @@ public class Orders extends BaseTimeEntity {
     @Column(nullable = false)
     private Long memberId;
 
-    // 쿠폰 적용은 v2에서 합니다. 지금은 항상 비어 있습니다.
+    // 이 주문에 쓴 회원 쿠폰. 쿠폰을 쓰지 않았으면 비어 있습니다.
     private Long memberCouponId;
 
     @Enumerated(EnumType.STRING)
@@ -85,6 +86,49 @@ public class Orders extends BaseTimeEntity {
         order.discountAmount = 0;
         order.paidAmount = order.totalAmount - order.discountAmount;
         return order;
+    }
+
+    // 쿠폰을 쓴 주문. 할인액 계산은 쿠폰이 하고(Coupon.discountFor), 주문은 받은 할인액을 항목별로 나눠 적습니다.
+    public static Orders createWithCoupon(String orderNo, Long memberId, LocalDateTime now, List<Line> lines,
+            Long memberCouponId, long discountAmount) {
+        Orders order = create(orderNo, memberId, now, lines);
+        if (discountAmount <= 0 || discountAmount > order.totalAmount) {
+            throw new BusinessException(ErrorCode.COUPON_NOT_USABLE, "이 주문에는 쓸 수 없는 쿠폰입니다.");
+        }
+        order.memberCouponId = memberCouponId;
+        order.discountAmount = discountAmount;
+        order.paidAmount = order.totalAmount - discountAmount;
+        order.allocateDiscount();
+        return order;
+    }
+
+    public boolean hasCoupon() {
+        return memberCouponId != null;
+    }
+
+    /**
+     * 할인액을 항목 가격에 비례해 나눕니다. 환불이 항목 단위라 항목마다 실제 결제액이 정해져 있어야 합니다.
+     * 비례 계산에서 버린 원 미만의 합은 가격이 큰 항목부터 1원씩 채워, 항목별 할인의 합이 주문 할인액과 정확히 같게 합니다.
+     * 어떤 항목도 자기 가격보다 많이 할인받지 않습니다.
+     */
+    private void allocateDiscount() {
+        long allocated = 0;
+        for (OrderItem item : items) {
+            long share = discountAmount * item.getPriceSnapshot() / totalAmount;
+            item.applyDiscount(share);
+            allocated += share;
+        }
+        long remainder = discountAmount - allocated;
+        List<OrderItem> byPriceDesc = items.stream()
+                .sorted(Comparator.comparingLong(OrderItem::getPriceSnapshot).reversed()).toList();
+        while (remainder > 0) {
+            for (OrderItem item : byPriceDesc) {
+                if (remainder > 0 && item.getPaidAmount() > 0) {
+                    item.applyDiscount(item.getDiscountAmount() + 1);
+                    remainder--;
+                }
+            }
+        }
     }
 
     public boolean isOwnedBy(Long memberId) {

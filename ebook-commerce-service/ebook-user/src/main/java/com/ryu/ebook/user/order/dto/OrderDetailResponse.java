@@ -24,8 +24,8 @@ public record OrderDetailResponse(
 
     public static OrderDetailResponse of(Orders order, Payment payment, java.util.function.Predicate<Long> refundable) {
         List<Item> items = order.getItems().stream()
-                .map(i -> new Item(i.getId(), i.getEbookId(), i.getTitleSnapshot(), i.getPriceSnapshot(), i.getStatus(),
-                        refundable.test(i.getId())))
+                .map(i -> new Item(i.getId(), i.getEbookId(), i.getTitleSnapshot(), i.getPriceSnapshot(),
+                        i.getPaidAmount(), i.getStatus(), refundable.test(i.getId())))
                 .toList();
         return new OrderDetailResponse(order.getOrderNo(), order.getStatus(), order.getTotalAmount(),
                 order.getDiscountAmount(), order.getPaidAmount(), order.getOrderedAt(), order.getPaidAt(), items,
@@ -50,6 +50,8 @@ public record OrderDetailResponse(
         };
     }
 
-    public record Item(Long orderItemId, Long ebookId, String title, long price, OrderItemStatus status, boolean refundable) {
+    // paidAmount: 쿠폰 할인 중 이 항목 몫을 뺀 실제 결제액. 환불하면 이 금액이 돌아갑니다.
+    public record Item(Long orderItemId, Long ebookId, String title, long price, long paidAmount, OrderItemStatus status,
+            boolean refundable) {
     }
 }

@@ -40,7 +40,7 @@ public class RefundTransactionService {
                 .filter(o -> o.isOwnedBy(memberId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
         OrderItem item = validateMemberRefundable(order, orderItemId);
-        return new RefundTarget(approvedPayment(order).getPgTid(), item.getPriceSnapshot(), List.of(orderItemId));
+        return new RefundTarget(approvedPayment(order).getPgTid(), item.getPaidAmount(), List.of(orderItemId));
     }
 
     // 관리자 강제 환불: 결제 완료 주문의 남은 항목 전부. 기간과 열람 조건을 보지 않습니다.
@@ -52,7 +52,7 @@ public class RefundTransactionService {
             throw new BusinessException(ErrorCode.REFUND_NOT_ALLOWED, "결제 완료된 주문만 환불할 수 있습니다.");
         }
         List<OrderItem> remaining = order.getItems().stream().filter(i -> !i.isRefunded()).toList();
-        long amount = remaining.stream().mapToLong(OrderItem::getPriceSnapshot).sum();
+        long amount = remaining.stream().mapToLong(OrderItem::getPaidAmount).sum();
         return new RefundTarget(approvedPayment(order).getPgTid(), amount, remaining.stream().map(OrderItem::getId).toList());
     }
 

@@ -11,7 +11,7 @@
 | 결제 (PAYMENT) | 주문 1건당 결제 1건. 외부 PG 대신 Mock PG로 승인/취소 흐름만 구현 |
 | 내 서재 (BOOKSHELF) | 결제 완료로 얻은 소유권. 회원당 전자책 1개 |
 | 리뷰 (REVIEW) | 구매한 회원만 작성, 전자책당 1개 |
-| 쿠폰 (COUPON, MEMBER_COUPON) | 관리자가 만들고 회원이 선착순으로 받는다. 주문에 적용하는 것은 다음 단계 |
+| 쿠폰 (COUPON, MEMBER_COUPON) | 관리자가 만들고 회원이 선착순으로 받아 주문에 한 장씩 쓴다 |
 | AI 추천 대화 (CHAT_SESSION, CHAT_MESSAGE) | 회원당 진행 중 대화 1개. 메시지는 다음 요청에 다시 실어 보낼 기억이면서 화면 이력 |
 | 추천 도서 (CHAT_MESSAGE_EBOOK) | 답변에 제목이 나온 전자책. 화면과 API가 같은 추천 결과를 보여 주도록 메시지에 묶는다 |
 | 챗봇 프롬프트 (CHAT_PROMPT, CHAT_PROMPT_HISTORY) | 관리자가 고치는 시스템 프롬프트와 바뀌기 전 본문 |
@@ -124,6 +124,7 @@ erDiagram
         NUMBER EBOOK_ID "→ EBOOK"
         VARCHAR2 TITLE_SNAPSHOT
         NUMBER PRICE_SNAPSHOT "주문 당시 판매가"
+        NUMBER DISCOUNT_AMOUNT "쿠폰 할인 중 이 항목 몫"
         VARCHAR2 STATUS "ORDERED, REFUNDED"
     }
     PAYMENT {
@@ -296,7 +297,7 @@ erDiagram
 |---|---|
 | ORDER_NO | 사람이 읽는 주문번호. `yyyyMMdd-` + 일련번호 6자리. 별도 시퀀스 `ORDER_NO_SEQ` |
 | TOTAL_AMOUNT | ORDER_ITEM.PRICE_SNAPSHOT 합계 |
-| DISCOUNT_AMOUNT | 쿠폰 할인 (v1에서는 항상 0) |
+| DISCOUNT_AMOUNT | 쿠폰 할인. 쿠폰을 쓰지 않으면 0. ORDER_ITEM.DISCOUNT_AMOUNT의 합과 같다 |
 | PAID_AMOUNT | TOTAL - DISCOUNT |
 | ORDER_ITEM.PRICE_SNAPSHOT | 나중에 EBOOK 가격이 바뀌어도 주문 내역은 그대로 보여야 하므로 스냅샷 |
 
@@ -323,6 +324,9 @@ erDiagram
 - 선착순 발급: `ISSUED_COUNT`는 여러 요청이 동시에 올리고 한 장도 더 나가면 안 되므로, 발급할 때 쿠폰 행을 `SELECT ... FOR UPDATE`로 잠근 뒤 남은 수량을 확인한다.
 - 한 회원은 같은 쿠폰을 한 번만 받는다. 서비스가 먼저 조회로 확인하고, (COUPON_ID, MEMBER_ID) UNIQUE 제약이 마지막으로 막는다.
 - 쿠폰은 지우지 않고 `STATUS = STOPPED`로 발급만 멈춘다. 이미 받은 쿠폰은 기간 안에 계속 쓸 수 있다.
+- 주문에 쓰기: 한 주문에 한 장. 회원 쿠폰 행을 `SELECT ... FOR UPDATE`로 잠근 뒤 상태를 확인하고 `USED`로 바꾼다. 같은 쿠폰으로 주문 두 건이 동시에 들어와도 한 건만 쓴다.
+- 할인액은 항목 가격에 비례해 `ORDER_ITEM.DISCOUNT_AMOUNT`에 나눠 적는다(버린 원 미만은 비싼 항목부터 1원씩). 환불이 항목 단위라 항목마다 실제 결제액(`PRICE_SNAPSHOT - DISCOUNT_AMOUNT`)이 정해져 있어야 하고, 환불 금액과 매출 집계가 이 값을 쓴다.
+- 결제 전에 취소된 주문(직접 취소, 30분 미결제 자동 취소)의 쿠폰은 `AVAILABLE`로 되돌린다. 결제한 뒤 환불한 주문의 쿠폰은 되돌리지 않는다.
 - MEMBER_COUPON.STATUS의 `EXPIRED`는 아직 쓰지 않는다. 기간이 지난 쿠폰은 조회할 때 `VALID_TO`와 비교해 만료로 보여 준다.
 
 ### 챗봇 테이블
@@ -384,7 +388,6 @@ EBOOK   : ON_SALE ◀──▶ STOP_SALE,  ON_SALE/STOP_SALE ──▶ HIDDEN
 
 ## 8. 확장 아이디어 (v2)
 
-- 쿠폰 적용 (테이블은 v1에 포함, 로직은 v2)
 - 실제 PG 연동 (토스페이먼츠 테스트 키)
 - 전자책 파일 S3 업로드와 서명된 URL 다운로드
 - 다운로드 로그, 위시리스트, 검색 엔진 연동

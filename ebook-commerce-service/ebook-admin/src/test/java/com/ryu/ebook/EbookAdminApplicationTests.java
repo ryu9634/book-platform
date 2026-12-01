@@ -1,5 +1,6 @@
 package com.ryu.ebook;
 
+import com.ryu.ebook.support.RedisTestcontainersConfiguration;
 import com.ryu.ebook.support.TestcontainersConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -7,7 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, RedisTestcontainersConfiguration.class})
 @ActiveProfiles("test")
 @SpringBootTest
 class EbookAdminApplicationTests {

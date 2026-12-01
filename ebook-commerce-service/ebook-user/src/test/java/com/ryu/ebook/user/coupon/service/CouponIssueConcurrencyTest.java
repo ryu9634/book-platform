@@ -8,6 +8,7 @@ import com.ryu.ebook.coupon.repository.CouponRepository;
 import com.ryu.ebook.coupon.repository.MemberCouponRepository;
 import com.ryu.ebook.global.exception.BusinessException;
 import com.ryu.ebook.global.exception.ErrorCode;
+import com.ryu.ebook.support.RedisTestcontainersConfiguration;
 import com.ryu.ebook.support.TestcontainersConfiguration;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -29,7 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 // 선착순 쿠폰 발급을 실제 Oracle에서 동시에 요청해, 비관적 락과 UNIQUE 제약이 수량과 중복을 지키는지 확인합니다.
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, RedisTestcontainersConfiguration.class})
 @ActiveProfiles("test")
 @SpringBootTest
 class CouponIssueConcurrencyTest {

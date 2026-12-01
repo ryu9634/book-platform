@@ -1,4 +1,4 @@
-# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle 컨테이너를 띄웁니다(러너에 Docker 있음).
+# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle(ebook은 Redis도) 컨테이너를 띄웁니다(러너에 Docker 있음).
 name: CI
 
 on:
@@ -40,6 +40,11 @@ jobs:
       # Oracle 이미지를 미리 받아 두면 테스트 중 컨테이너 시작 대기 시간 초과를 줄일 수 있습니다.
       - name: Pull Oracle image
         run: docker pull gvenzl/oracle-free:23-slim
+
+      # ebook 서비스의 세션 통합 테스트가 쓰는 Redis
+      - name: Pull Redis image
+        if: matrix.service == 'ebook-commerce-service'
+        run: docker pull redis:7-alpine
 
       - name: Build and test
         run: ./gradlew build --no-daemon --console=plain

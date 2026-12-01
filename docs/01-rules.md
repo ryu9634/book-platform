@@ -175,6 +175,10 @@
 - 쿼리 수는 `logging.level.org.hibernate.SQL=debug` 또는 p6spy로 확인하는 습관을 들입니다. N+1 해결 커밋에는 전후 쿼리 수를 메시지에 적습니다.
 - 카운트 쿼리가 무거워지면 `Slice`를 씁니다.
 - 복잡한 동적 조회는 QueryDSL, 화면에 필요한 컬럼만 필요하면 DTO Projection으로 바로 조회합니다.
+  - QueryDSL은 OpenFeign 포크(`io.github.openfeign.querydsl`)를 씁니다. 원래 QueryDSL은 Hibernate 7을 지원하지 않습니다.
+  - `XxxRepositoryCustom` 인터페이스와 `XxxRepositoryImpl` 구현을 만들고, `XxxRepository`가 Custom을 함께 상속합니다.
+  - 선택 조건은 `BooleanExpression`을 돌려주는 메서드로 나누고, 조건이 없으면 `null`을 돌려줘 `where()`에서 빠지게 합니다.
+  - 요청으로 받은 정렬 속성은 허용 목록에 있는 것만 씁니다.
 
 ---
 

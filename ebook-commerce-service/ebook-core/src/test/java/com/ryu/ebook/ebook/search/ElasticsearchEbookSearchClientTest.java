@@ -90,7 +90,10 @@ class ElasticsearchEbookSearchClientTest {
         assertThat(search("자바 입문", null, VISIBLE, false, true).ebookIds()).isEmpty();
         assertThat(search("자바 입문", null, EnumSet.allOf(EbookStatus.class), false, true).ebookIds()).containsExactly(4L);
         assertThat(search("자바", ESSAY, VISIBLE, true, true).ebookIds()).isEmpty();
-        assertThat(search("위로", ESSAY, VISIBLE, true, true).ebookIds()).containsExactly(5L);
+        // 검색어는 형태소 분석이 문맥에 따라 갈리지 않는 낱말을 씁니다. "위로"처럼 "위 + 로(조사)"로도 읽히는 낱말은
+        // 문장 속과 단독 검색어가 다르게 나뉠 수 있어, 필터를 확인하는 테스트에는 맞지 않습니다.
+        assertThat(search("번아웃", ESSAY, VISIBLE, true, true).ebookIds()).containsExactly(5L);
+        assertThat(search("번아웃", IT, VISIBLE, true, true).ebookIds()).isEmpty();
     }
 
     @Test

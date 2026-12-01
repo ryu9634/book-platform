@@ -1,5 +1,7 @@
 package com.ryu.library.reservation.service;
 
+import com.ryu.library.global.metrics.LibraryMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,7 +52,8 @@ class ReservationServiceTest {
     @BeforeEach
     void setUp() {
         service = new ReservationService(reservationRepository, bookRepository, bookCopyRepository, loanRepository,
-                memberRepository, new ReservationHandOver(reservationRepository, policy, CLOCK), CLOCK);
+                memberRepository, new ReservationHandOver(reservationRepository, policy, CLOCK), CLOCK,
+                new LibraryMetrics(new SimpleMeterRegistry()));
         book = BookFixture.book("9780000000081", "제목");
         ReflectionTestUtils.setField(book, "id", 7L);
         copy = BookCopy.create(book, "LIB-000007-001");

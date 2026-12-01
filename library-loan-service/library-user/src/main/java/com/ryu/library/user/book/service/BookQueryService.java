@@ -1,5 +1,6 @@
 package com.ryu.library.user.book.service;
 
+import com.ryu.library.global.metrics.LibraryMetrics;
 import org.springframework.data.domain.PageImpl;
 import lombok.extern.slf4j.Slf4j;
 import java.util.function.Function;
@@ -46,6 +47,7 @@ public class BookQueryService {
     private final CategoryRepository categoryRepository;
     private final LoanRepository loanRepository;
     private final BookSearchClient bookSearchClient;
+    private final LibraryMetrics metrics;
     private final Clock clock;
 
     private static final int POPULAR_DAYS = 90;
@@ -71,6 +73,7 @@ public class BookQueryService {
                         pageable.getPageSize());
                 return new PageImpl<>(loadInOrder(result.bookIds()), pageable, result.totalHits());
             } catch (SearchUnavailableException e) {
+                metrics.searchFallback();
                 log.warn("search engine unavailable. fallback to database. cause={}", e.getMessage());
             }
         }

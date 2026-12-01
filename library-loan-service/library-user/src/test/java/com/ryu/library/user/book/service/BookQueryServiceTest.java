@@ -52,6 +52,9 @@ class BookQueryServiceTest {
     @Mock
     BookSearchClient bookSearchClient;
 
+    @Mock
+    com.ryu.library.global.metrics.LibraryMetrics metrics;
+
     @InjectMocks
     BookQueryService bookQueryService;
 

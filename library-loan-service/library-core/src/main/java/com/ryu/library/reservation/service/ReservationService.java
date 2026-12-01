@@ -6,6 +6,7 @@ import com.ryu.library.book.repository.BookCopyRepository;
 import com.ryu.library.book.repository.BookRepository;
 import com.ryu.library.global.exception.BusinessException;
 import com.ryu.library.global.exception.ErrorCode;
+import com.ryu.library.global.metrics.LibraryMetrics;
 import com.ryu.library.loan.repository.LoanRepository;
 import com.ryu.library.member.domain.Member;
 import com.ryu.library.member.repository.MemberRepository;
@@ -37,6 +38,7 @@ public class ReservationService {
     private final MemberRepository memberRepository;
     private final ReservationHandOver handOver;
     private final Clock clock;
+    private final LibraryMetrics metrics;
 
     // 예약 조건: 대출 가능한 권이 없음, 이 도서를 빌리고 있지 않음, 이미 예약하지 않음.
     // 동시에 같은 예약을 두 번 넣으면 활성 예약 유니크 인덱스(UK_RESERVATION_ACTIVE)가 막습니다.
@@ -65,6 +67,7 @@ public class ReservationService {
             throw new BusinessException(ErrorCode.DUPLICATE_RESERVATION);
         }
         Reservation reservation = reservationRepository.save(Reservation.create(memberId, bookId, LocalDateTime.now(clock)));
+        metrics.reservationCreated();
         log.info("book reserved. reservationId={}, memberId={}, bookId={}", reservation.getId(), memberId, bookId);
         return reservation.getId();
     }

@@ -48,7 +48,7 @@
 | Session | Spring Session + Redis 7 (ebook 서비스) | 화면 로그인 세션을 Redis에 저장. 한 계정 한 로그인 |
 | Cache | Spring Cache + Redis (ebook 회원 앱) | 메인 화면 목록, 분류. 관리자 앱이 변경 후 삭제 |
 | Search | Elasticsearch 9 + Nori (두 서비스) | 도서·전자책 검색. 공식 Java 클라이언트. 실패하면 DB 검색으로 대체 |
-| Metrics | Spring Boot Actuator, Micrometer (ebook 서비스) | 상태 확인, Prometheus 형식 지표, 업무 지표 |
+| Metrics | Spring Boot Actuator, Micrometer (두 서비스) | 상태 확인, Prometheus 형식 지표, 업무 지표 |
 | Event | Apache Kafka 4 (KRaft), 트랜잭션 아웃박스 (ebook 서비스) | 전자책 변경 → 검색 색인·임베딩 갱신. 재시도 후 DLT |
 | Vector | PostgreSQL 17 + pgvector, Spring AI `PgVectorStore`, Ollama `bge-m3` (ebook 서비스) | 챗봇의 의미 검색(RAG). 전자책 임베딩만 저장 |
 | Validation | spring-boot-starter-validation | |
@@ -203,6 +203,17 @@ DB 설계, 엔티티, 계층, 예외, 트랜잭션, 테스트, Git 등 두 서�
 
 - 태그에는 값의 가짓수가 정해진 것만 씁니다(결제 수단, 성공 여부, 메서드 이름). 주문번호나 회원 ID처럼 끝없이 늘어나는 값을 태그로 쓰면 조합마다 시계열이 하나씩 생겨 지표 저장소가 감당하지 못합니다.
 - 분산 추적(Zipkin)은 넣지 않았습니다.
+
+#### 도서관 서비스
+- 같은 규칙으로 엔드포인트를 엽니다(상태는 누구나, 지표는 ADMIN). readiness에는 DB만 넣었습니다(세션이 Redis에 있지 않음).
+- 업무 지표는 `LibraryMetrics` 한곳에서 기록합니다.
+
+| 지표 | 종류 | 태그 | 의미 |
+|---|---|---|---|
+| `library.loan.created` | Counter | reserved | 대출 수. 예약해 둔 권을 수령한 대출인지 구분 |
+| `library.loan.returned` | Counter | overdue | 반납 수. 연체 반납 비율을 바로 계산할 수 있다 |
+| `library.reservation.created` | Counter | | 예약 수 |
+| `library.search.fallback` | Counter | | 검색 엔진을 못 써서 DB 검색으로 넘어간 횟수 |
 
 ### 이벤트: 아웃박스와 Kafka (ebook 서비스)
 - 대상은 "전자책이 등록되거나 바뀌면 검색 색인과 임베딩을 갱신한다"입니다. 그 전에는 커밋 직후에 이 요청 안에서 바로 색인했고, 실패하면 로그만 남기고 잃어버렸습니다.

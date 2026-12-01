@@ -6,6 +6,33 @@ spring:
   profiles:
     default: local
 
+# 상태 확인과 지표. 상태(/actuator/health)는 누구나, 지표는 관리자만 볼 수 있습니다(SecurityConfig).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      # 어떤 구성 요소가 죽었는지는 로그인한 관리자에게만 보여 줍니다. 밖에는 UP/DOWN만 나갑니다.
+      show-details: when-authorized
+      roles: ADMIN
+      # 살아 있는지(liveness)와 요청을 받을 준비가 됐는지(readiness)를 나눠 답합니다.
+      # readiness에는 없으면 서비스가 안 되는 DB만 넣습니다.
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  health:
+    # 검색 엔진은 죽어도 DB 검색으로 넘어가므로 앱 상태를 DOWN으로 만들지 않습니다.
+    elasticsearch:
+      enabled: false
+  metrics:
+    tags:
+      # 여러 앱의 지표를 한곳에 모았을 때 어느 앱 것인지 구분합니다.
+      application: ${spring.application.name}
+
 server:
   port: 8081
 

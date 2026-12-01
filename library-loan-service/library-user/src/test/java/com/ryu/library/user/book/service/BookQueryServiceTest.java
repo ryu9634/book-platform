@@ -1,10 +1,17 @@
 package com.ryu.library.user.book.service;
 
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
+import com.ryu.library.book.search.SearchUnavailableException;
+import com.ryu.library.book.search.BookSearchResult;
+import com.ryu.library.book.search.BookSearchClient;
 import com.ryu.library.book.BookFixture;
 import com.ryu.library.book.domain.Book;
 import com.ryu.library.book.domain.BookCopyStatus;
@@ -42,6 +49,9 @@ class BookQueryServiceTest {
     @Mock
     java.time.Clock clock;
 
+    @Mock
+    BookSearchClient bookSearchClient;
+
     @InjectMocks
     BookQueryService bookQueryService;
 
@@ -73,5 +83,56 @@ class BookQueryServiceTest {
         assertThat(page.getContent()).extracting(r -> r.availableCount() + "/" + r.holdingCount())
                 .containsExactly("2/3", "0/1");
         assertThat(page.getContent().get(1).isAvailable()).isFalse();
+    }
+
+    @Test
+    @DisplayName("검색어가 없으면 검색 엔진을 부르지 않고 DB에서 읽는다")
+    void search_검색어없음_DB만() {
+        // given
+        given(bookRepository.search(any(), any(), any())).willReturn(Page.empty());
+
+        // when
+        bookQueryService.search(null, 3L, PageRequest.of(0, 20));
+
+        // then
+        verifyNoInteractions(bookSearchClient);
+        verify(bookRepository).search(null, 3L, PageRequest.of(0, 20));
+    }
+
+    @Test
+    @DisplayName("검색어가 있으면 검색 엔진이 준 순서와 건수를 그대로 쓰고, DB에 없는 ID는 뺀다")
+    void search_검색엔진_순서유지() {
+        // given: 엔진은 2, 9, 1 순서로 찾았는데 9번은 DB에 없다. 2쪽(21번째부터)
+        Book a = BookFixture.book("9780000000041", "자바의 정석");
+        Book b = BookFixture.book("9780000000042", "이펙티브 자바");
+        ReflectionTestUtils.setField(a, "id", 1L);
+        ReflectionTestUtils.setField(b, "id", 2L);
+        given(bookSearchClient.search("자바", 3L, 20, 20)).willReturn(new BookSearchResult(List.of(2L, 9L, 1L), 43));
+        given(bookRepository.findAllById(List.of(2L, 9L, 1L))).willReturn(List.of(a, b));
+
+        // when
+        Page<BookSummaryResponse> page = bookQueryService.search(" 자바 ", 3L, PageRequest.of(1, 20));
+
+        // then
+        assertThat(page.getContent()).extracting(BookSummaryResponse::title).containsExactly("이펙티브 자바", "자바의 정석");
+        assertThat(page.getTotalElements()).isEqualTo(43);
+        verify(bookRepository, never()).search(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("검색 엔진을 쓸 수 없으면 DB의 LIKE 검색으로 넘어간다")
+    void search_엔진장애_DB검색() {
+        // given
+        Book a = BookFixture.book("9780000000043", "자바의 정석");
+        ReflectionTestUtils.setField(a, "id", 1L);
+        given(bookSearchClient.search(any(), any(), anyInt(), anyInt())).willThrow(new SearchUnavailableException("연결 실패"));
+        given(bookRepository.search(any(), any(), any())).willReturn(new PageImpl<>(List.of(a), PageRequest.of(0, 20), 1));
+
+        // when
+        Page<BookSummaryResponse> page = bookQueryService.search("자바", null, PageRequest.of(0, 20));
+
+        // then
+        assertThat(page.getContent()).extracting(BookSummaryResponse::title).containsExactly("자바의 정석");
+        verify(bookRepository).search("자바", null, PageRequest.of(0, 20));
     }
 }

@@ -53,7 +53,8 @@ services:
       timeout: 3s
       retries: 10
 
-  # ebook 서비스의 전자책 검색 엔진. 한국어 분석기(Nori) 플러그인을 넣은 이미지를 빌드해서 씁니다.
+  # 도서(도서관 서비스)와 전자책(ebook 서비스) 검색 엔진. 색인 이름으로 나눠 함께 씁니다(library-book, ebook).
+  # 한국어 분석기(Nori) 플러그인을 넣은 이미지를 빌드해서 씁니다.
   # 개발용이라 노드 하나, 보안(TLS·비밀번호) 없이 이 컴퓨터(127.0.0.1)에서만 접속할 수 있게 엽니다.
   elasticsearch:
     build: ./docker/elasticsearch
@@ -151,6 +152,12 @@ services:
 
   library-user:
     <<: *app-common
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+      # 검색 엔진이 없어도 앱은 뜹니다(DB 검색으로 넘어감). 준비될 때까지 기다리지 않고 순서만 맞춥니다.
+      elasticsearch:
+        condition: service_started
     build:
       context: ./library-loan-service
       args:
@@ -163,10 +170,17 @@ services:
       <<: *app-env
       DB_USERNAME: library
       DB_PASSWORD: ${LIBRARY_DB_PASSWORD}
+      ELASTICSEARCH_URIS: http://elasticsearch:9200
       LIBRARY_JWT_SECRET: ${LIBRARY_JWT_SECRET:?.env에 LIBRARY_JWT_SECRET을 설정하세요}
 
   library-admin:
     <<: *app-common
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+      # 검색 엔진이 없어도 앱은 뜹니다(DB 검색으로 넘어감). 준비될 때까지 기다리지 않고 순서만 맞춥니다.
+      elasticsearch:
+        condition: service_started
     build:
       context: ./library-loan-service
       args:
@@ -179,6 +193,7 @@ services:
       <<: *app-env
       DB_USERNAME: library
       DB_PASSWORD: ${LIBRARY_DB_PASSWORD}
+      ELASTICSEARCH_URIS: http://elasticsearch:9200
       LIBRARY_ADMIN_LOGIN_ID: ${LIBRARY_ADMIN_LOGIN_ID:-}
       LIBRARY_ADMIN_PASSWORD: ${LIBRARY_ADMIN_PASSWORD:-}
       NL_API_KEY: ${NL_API_KEY:-}

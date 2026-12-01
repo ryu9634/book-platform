@@ -10,6 +10,7 @@ import com.ryu.library.book.domain.Book;
 import com.ryu.library.book.domain.BookCopy;
 import com.ryu.library.book.repository.BookCopyRepository;
 import com.ryu.library.book.repository.BookRepository;
+import com.ryu.library.book.search.BookSearchIndexer;
 import com.ryu.library.category.domain.Category;
 import com.ryu.library.category.repository.CategoryRepository;
 import com.ryu.library.global.exception.BusinessException;
@@ -37,6 +38,7 @@ public class BookAdminService {
     private final BookCopyRepository bookCopyRepository;
     private final CategoryRepository categoryRepository;
     private final NationalLibraryClient nationalLibraryClient;
+    private final BookSearchIndexer searchIndexer;
 
     // 외부 API 호출이라 트랜잭션 밖에서 실행합니다(클래스의 readOnly 트랜잭션도 걸지 않음).
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -67,6 +69,7 @@ public class BookAdminService {
                 .coverImageUrl(form.getCoverImageUrl())
                 .build();
         Long bookId = bookRepository.save(book).getId();
+        searchIndexer.indexAfterCommit(book);
         log.info("book registered. bookId={}", bookId);
         return bookId;
     }
@@ -77,7 +80,15 @@ public class BookAdminService {
         Book book = findBook(bookId);
         book.update(form.getCategoryId(), form.getTitle(), form.getAuthor(), form.getPublisher(),
                 form.getPublishedDate(), form.getDescription(), form.getCoverImageUrl());
+        searchIndexer.indexAfterCommit(book);
         log.info("book updated. bookId={}", bookId);
+    }
+
+    // 검색 색인을 지우고 DB의 도서 전체로 다시 만듭니다. 검색 엔진을 쓸 수 없으면 SearchUnavailableException.
+    // DB를 바꾸지 않고 오래 걸릴 수 있어 트랜잭션 밖에서 실행합니다(묶음마다 짧은 조회만 합니다).
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public long reindexSearch() {
+        return searchIndexer.reindexAll();
     }
 
     // 권 번호는 이 도서에 등록된 권 수(폐기 포함) 다음 번호입니다. 동시에 추가해 바코드가 겹치면 UNIQUE 제약이 막습니다.

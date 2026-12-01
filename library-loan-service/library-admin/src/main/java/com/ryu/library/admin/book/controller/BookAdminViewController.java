@@ -1,5 +1,6 @@
 package com.ryu.library.admin.book.controller;
 
+import com.ryu.library.book.search.SearchUnavailableException;
 import com.ryu.library.admin.book.dto.BookForm;
 import com.ryu.library.admin.book.dto.BookResponse;
 import com.ryu.library.admin.book.dto.CopyStatusAction;
@@ -34,6 +35,18 @@ public class BookAdminViewController {
         model.addAttribute("page", bookAdminService.findBooks(keyword, pageable));
         model.addAttribute("keyword", keyword);
         return "admin/book/list";
+    }
+
+    // 회원 화면의 검색 결과가 실제와 다르거나 분석기 설정을 바꿨을 때 누릅니다.
+    @PostMapping("/reindex")
+    public String reindex(RedirectAttributes redirectAttributes) {
+        try {
+            long count = bookAdminService.reindexSearch();
+            redirectAttributes.addFlashAttribute("message", "검색 색인을 다시 만들었습니다. (" + count + "권)");
+        } catch (SearchUnavailableException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "검색 엔진에 연결할 수 없어 색인을 만들지 못했습니다.");
+        }
+        return "redirect:/admin/books";
     }
 
     // ISBN이 있으면 국립중앙도서관에서 서지 정보를 받아 폼을 채웁니다.

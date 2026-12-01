@@ -1,4 +1,4 @@
-# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle(ebook은 Redis, Elasticsearch, pgvector, Kafka도) 컨테이너를 띄웁니다(러너에 Docker 있음).
+# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle과 Elasticsearch(ebook은 Redis, pgvector, Kafka도) 컨테이너를 띄웁니다(러너에 Docker 있음).
 name: CI
 
 on:
@@ -46,9 +46,8 @@ jobs:
         if: matrix.service == 'ebook-commerce-service'
         run: docker pull redis:7-alpine
 
-      # ebook 서비스의 검색 통합 테스트는 docker/elasticsearch/Dockerfile을 빌드해서 씁니다. 바탕 이미지를 미리 받아 둡니다.
+      # 두 서비스의 검색 통합 테스트는 docker/elasticsearch/Dockerfile을 빌드해서 씁니다. 바탕 이미지를 미리 받아 둡니다.
       - name: Pull Elasticsearch image
-        if: matrix.service == 'ebook-commerce-service'
         run: docker pull elasticsearch:9.4.8
 
       # ebook 서비스의 의미 검색 통합 테스트가 쓰는 PostgreSQL + pgvector. 임베딩 모델은 테스트용 대역을 써서 Ollama는 띄우지 않습니다.

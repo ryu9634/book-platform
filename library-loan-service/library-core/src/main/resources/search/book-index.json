@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "analysis": {
+      "tokenizer": {
+        "korean_tokenizer": {
+          "type": "nori_tokenizer",
+          "decompound_mode": "mixed"
+        }
+      },
+      "analyzer": {
+        "korean": {
+          "type": "custom",
+          "tokenizer": "korean_tokenizer",
+          "filter": ["lowercase", "nori_part_of_speech", "nori_readingform"]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "title": { "type": "text", "analyzer": "korean" },
+      "author": { "type": "text", "analyzer": "korean" },
+      "publisher": { "type": "text", "analyzer": "korean" },
+      "categoryId": { "type": "long" }
+    }
+  }
+}

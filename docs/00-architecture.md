@@ -47,7 +47,7 @@
 | Security | Spring Security | 화면: 세션(Form Login), API: JWT. SecurityFilterChain 2개로 분리 |
 | Session | Spring Session + Redis 7 (ebook 서비스) | 화면 로그인 세션을 Redis에 저장. 한 계정 한 로그인 |
 | Cache | Spring Cache + Redis (ebook 회원 앱) | 메인 화면 목록, 분류. 관리자 앱이 변경 후 삭제 |
-| Search | Elasticsearch 9 + Nori (ebook 서비스) | 전자책 검색. 공식 Java 클라이언트. 실패하면 DB 검색으로 대체 |
+| Search | Elasticsearch 9 + Nori (두 서비스) | 도서·전자책 검색. 공식 Java 클라이언트. 실패하면 DB 검색으로 대체 |
 | Metrics | Spring Boot Actuator, Micrometer (ebook 서비스) | 상태 확인, Prometheus 형식 지표, 업무 지표 |
 | Event | Apache Kafka 4 (KRaft), 트랜잭션 아웃박스 (ebook 서비스) | 전자책 변경 → 검색 색인·임베딩 갱신. 재시도 후 DLT |
 | Vector | PostgreSQL 17 + pgvector, Spring AI `PgVectorStore`, Ollama `bge-m3` (ebook 서비스) | 챗봇의 의미 검색(RAG). 전자책 임베딩만 저장 |
@@ -161,7 +161,15 @@ DB 설계, 엔티티, 계층, 예외, 트랜잭션, 테스트, Git 등 두 서�
 - 색인 갱신: 관리자 앱이 전자책을 등록·수정·상태 변경하면 **커밋 뒤에** 색인합니다. 색인이 실패해도 DB 작업은 되돌리지 않습니다. 관리자 앱은 시작할 때 색인이 없으면 만들어 전체를 색인하고, 전자책 관리 화면의 "검색 색인 다시 만들기"로 언제든 DB와 맞출 수 있습니다.
 - 장애 대비: 검색 엔진을 쓸 수 없으면(연결 1초, 응답 3초 제한) DB의 LIKE 검색으로 넘어갑니다. `ebook.search.enabled=false`(환경 변수 `EBOOK_SEARCH_ENABLED`)로 아예 끌 수도 있습니다.
 - 서비스는 `EbookSearchClient` 인터페이스만 압니다. Spring Data Elasticsearch(Repository) 없이 공식 Java 클라이언트를 직접 써서 색인 설정과 쿼리를 그대로 다룹니다.
-- 관리자 화면의 전자책 검색은 그대로 DB를 씁니다(모든 상태를 정확히 찾아야 하고 방금 등록한 책이 바로 보여야 함). 도서관 서비스의 도서 검색도 아직 DB입니다.
+- 관리자 화면의 전자책 검색은 그대로 DB를 씁니다(모든 상태를 정확히 찾아야 하고 방금 등록한 책이 바로 보여야 함).
+
+### 도서 검색 (도서관 서비스: Elasticsearch)
+- 회원용 도서 검색(`/books`, `/api/v1/books`)도 같은 원칙으로 바꿨습니다. 검색어가 있으면 검색 엔진이 ID를 관련도순으로 찾고, 도서 내용과 소장 권수·대출 가능 여부는 DB에서 읽습니다. 소장 현황은 대출·반납 때마다 바뀌어 색인에 두지 않습니다.
+- 같은 Elasticsearch를 쓰고 색인 이름으로 나눕니다(`library-book`). 두 서비스는 독립된 프로젝트라 검색 코드는 각자 가집니다(`library-core`의 `book.search`).
+- 검색 대상은 제목^3, 저자^2, 출판사입니다. 그 전에는 제목과 저자만 `LIKE`로 찾았습니다.
+- 색인 갱신은 단순하게 둡니다. 관리자 앱이 도서를 등록·수정하면 커밋 뒤에 바로 색인하고, 실패하면 로그만 남깁니다. ebook 서비스처럼 아웃박스와 Kafka로 재시도하지 않으므로, 어긋나면 도서 관리 화면의 "검색 색인 다시 만들기"로 맞춥니다.
+- 검색 엔진을 쓸 수 없으면 DB의 LIKE 검색으로 넘어갑니다. `LIBRARY_SEARCH_ENABLED=false`로 끌 수 있습니다.
+- 관리자 화면의 도서 검색은 그대로 DB를 씁니다.
 
 ### 챗봇 의미 검색, RAG (ebook 서비스: pgvector + Ollama)
 - 챗봇은 추천할 책을 모델의 기억이 아니라 검색 도구(`searchEbooks`)로 우리 데이터에서 찾습니다. 키워드 검색만으로는 "퇴사하고 싶을 때 읽을 책"처럼 낱말이 겹치지 않는 질문에 후보가 나오지 않아, 뜻이 가까운 책을 찾는 의미 검색을 더했습니다.

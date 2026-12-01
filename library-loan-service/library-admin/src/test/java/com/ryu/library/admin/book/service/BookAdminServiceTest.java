@@ -47,6 +47,9 @@ class BookAdminServiceTest {
     @Mock
     NationalLibraryClient nationalLibraryClient;
 
+    @Mock
+    com.ryu.library.book.search.BookSearchIndexer searchIndexer;
+
     @InjectMocks
     BookAdminService bookAdminService;
 

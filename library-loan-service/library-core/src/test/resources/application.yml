@@ -1,5 +1,13 @@
 spring:
   config:
     import: classpath:application-core.yml
+---
+# 여기부터는 문서를 나눴습니다(---). 가져온 application-core.yml의 값은 가져오는 문서의 값보다 우선하므로,
+# 같은 문서에 적으면 덮어쓰지 못합니다. 뒤 문서에 적어야 가져온 값을 덮어씁니다.
+spring:
   datasource:
     password: unused  # Testcontainers가 접속 정보를 덮어씁니다.
+
+library:
+  search:
+    enabled: false  # 검색 엔진이 필요한 테스트만 따로 켭니다(ElasticsearchTestcontainersConfiguration).

@@ -13,6 +13,9 @@ dependencies {
 	runtimeOnly 'com.oracle.database.jdbc:ojdbc17'
 	// 비밀번호 해시(BCrypt)는 user, admin 앱이 함께 쓰므로 core에 둡니다. 웹 보안 기능은 포함하지 않습니다.
 	api 'org.springframework.security:spring-security-crypto'
+	// 도서 검색 엔진(Elasticsearch) 클라이언트. 색인은 관리자 앱이, 검색은 회원 앱이 하므로 core에 둡니다.
+	// Spring Data Elasticsearch(Repository) 없이 공식 Java 클라이언트만 씁니다. 색인 설정과 검색 쿼리를 직접 다루기 위해서입니다.
+	api 'org.springframework.boot:spring-boot-starter-elasticsearch'
 
 	// 두 앱이 함께 쓰는 API 예외 처리(GlobalExceptionHandler)만 Spring MVC에 의존합니다. 실제 라이브러리는 앱이 제공합니다.
 	compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'

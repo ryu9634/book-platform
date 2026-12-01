@@ -312,6 +312,7 @@ erDiagram
 
 ### REVIEW
 - (EBOOK_ID, MEMBER_ID) 유니크. BOOKSHELF에 활성 행이 있는 회원만 작성 가능.
+- 인덱스 `IDX_REVIEW_EBOOK_ID_CREATED_AT_ID (EBOOK_ID, CREATED_AT DESC, REVIEW_ID DESC)`: 리뷰 목록 API의 커서 정렬 순서와 같습니다. 같은 시각의 리뷰 순서를 REVIEW_ID로 고정합니다.
 
 ### 챗봇 테이블
 | 컬럼 | 타입 | 설명 |

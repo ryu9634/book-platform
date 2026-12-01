@@ -174,6 +174,10 @@
   컬렉션이 필요한 페이징 조회는 `default_batch_fetch_size: 100`으로 해결합니다.
 - 쿼리 수는 `logging.level.org.hibernate.SQL=debug` 또는 p6spy로 확인하는 습관을 들입니다. N+1 해결 커밋에는 전후 쿼리 수를 메시지에 적습니다.
 - 카운트 쿼리가 무거워지면 `Slice`를 씁니다.
+- 계속 뒤로 넘겨 보는 API 목록(예: 리뷰)은 커서 방식으로 만듭니다. OFFSET은 건너뛸 행을 모두 읽고 버리기 때문입니다.
+  - 정렬 키가 겹칠 수 있으면(시각) ID를 함께 써서 순서를 고정하고, 같은 순서의 복합 인덱스를 만듭니다.
+  - 커서는 `TimeIdCursor`로 만들어 Base64 문자열로 내보내고, 응답은 `CursorResponse`를 씁니다. 한 건 더 조회해 다음 페이지 여부를 판단하므로 count 쿼리가 없습니다.
+  - 페이지 번호가 필요한 화면(관리자 목록 등)은 그대로 `Pageable`을 씁니다.
 - 복잡한 동적 조회는 QueryDSL, 화면에 필요한 컬럼만 필요하면 DTO Projection으로 바로 조회합니다.
   - QueryDSL은 OpenFeign 포크(`io.github.openfeign.querydsl`)를 씁니다. 원래 QueryDSL은 Hibernate 7을 지원하지 않습니다.
   - `XxxRepositoryCustom` 인터페이스와 `XxxRepositoryImpl` 구현을 만들고, `XxxRepository`가 Custom을 함께 상속합니다.
@@ -244,6 +248,9 @@
 - `@Slf4j`. 문자열 연결 대신 플레이스홀더: `log.info("loan created. loanId={}, memberId={}", loanId, memberId)`.
 - 비즈니스 이벤트(대출, 반납, 결제 승인, 환불)는 INFO, 예상된 비즈니스 예외는 WARN, 예상하지 못한 예외는 ERROR.
 - 개인정보(이메일, 전화번호, 비밀번호)와 토큰은 로그에 남기지 않습니다.
+- 외부 호출(PG, AI 모델)의 실행 시간은 메서드에 `@LogExecutionTime`을 붙여 남깁니다(`global.aop.ExecutionTimeAspect`).
+  기준 시간(`slowMillis`)을 넘거나 예외가 나면 WARN입니다. 인자와 반환값, 예외 메시지는 남기지 않습니다.
+  프록시로 동작하므로 같은 클래스 안에서 부른 메서드와 private 메서드에는 적용되지 않습니다.
 
 ---
 

@@ -133,7 +133,7 @@ STOP_SALE / HIDDEN       → "판매 중지된 도서입니다" (보유자는 �
 | POST | `/api/v1/members` | 전체 | 회원가입 |
 | GET | `/api/v1/members/me` | USER | 내 정보 |
 | GET | `/api/v1/ebooks`, `/api/v1/ebooks/{id}` | 전체 | 목록(검색, 정렬, 페이징), 상세 |
-| GET | `/api/v1/ebooks/{id}/reviews` | 전체 | 리뷰 목록 |
+| GET | `/api/v1/ebooks/{id}/reviews?cursor=&size=` | 전체 | 리뷰 목록(최신순, 커서 방식). 응답의 `nextCursor`를 다음 요청의 `cursor`로 넘김 |
 | GET/POST/DELETE | `/api/v1/cart`, `/api/v1/cart/items`, `/api/v1/cart/items/{id}` | USER | 장바구니 |
 | POST | `/api/v1/orders` | USER | 주문 생성 `{ ebookIds[], method }` |
 | GET | `/api/v1/orders`, `/api/v1/orders/{orderNo}` | USER | 주문 내역, 상세 |

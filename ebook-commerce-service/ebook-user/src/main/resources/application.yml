@@ -6,6 +6,23 @@ spring:
   profiles:
     default: local
 
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Redis가 죽었을 때 요청이 오래 매달리지 않게 합니다.
+      connect-timeout: 2s
+      timeout: 2s
+  # 화면 로그인 세션을 Redis에 저장합니다. 앱을 재시작하거나 여러 대로 늘려도 로그인이 유지됩니다.
+  session:
+    timeout: 30m
+    data:
+      redis:
+        # 관리자 앱과 같은 Redis를 쓰므로 키 앞부분을 나눕니다.
+        namespace: ebook-user:session
+        # 회원 아이디로 세션을 찾을 수 있게 색인을 둡니다. "한 계정은 한 곳에서만 로그인"에 필요합니다.
+        repository-type: indexed
+
   ai:
     anthropic:
       # API 키는 환경변수로만 넣습니다. 비어 있으면 챗봇만 "설정되지 않음"으로 동작하고 다른 기능은 그대로 뜹니다.
@@ -15,6 +32,14 @@ spring:
 
 server:
   port: 8082
+  servlet:
+    session:
+      cookie:
+        # 회원 앱과 관리자 앱을 같은 호스트(localhost)의 다른 포트로 띄우면 쿠키가 포트를 가리지 않아 서로 덮어씁니다.
+        # 쿠키 이름을 앱마다 다르게 둡니다.
+        name: EBOOK_USER_SESSION
+        http-only: true
+        same-site: lax
 
 ebook:
   # 도서관 서비스(library-user) API. Docker에서는 compose 서비스 이름으로 찾습니다(LIBRARY_API_URL).

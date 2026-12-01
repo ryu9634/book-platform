@@ -1,6 +1,6 @@
 # 로컬 개발용 compose. 비밀번호는 같은 폴더의 .env 파일에서 읽습니다. (.env.example 참고, .env는 git에 올리지 않음)
-#   docker compose up -d                    Oracle만 실행 (앱은 IDE에서 실행할 때)
-#   docker compose --profile app up -d      Oracle + 앱 4개 실행 (처음이거나 코드가 바뀌었으면 --build 추가)
+#   docker compose up -d                    Oracle과 Redis만 실행 (앱은 IDE에서 실행할 때)
+#   docker compose --profile app up -d      Oracle + Redis + 앱 4개 실행 (처음이거나 코드가 바뀌었으면 --build 추가)
 
 x-app-common: &app-common
   profiles: ["app"]
@@ -35,6 +35,22 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+
+  # ebook 서비스의 로그인 세션 저장소. 개발용이라 비밀번호 없이 이 컴퓨터(127.0.0.1)에서만 접속할 수 있게 엽니다.
+  redis:
+    image: redis:7-alpine
+    container_name: book-platform-redis
+    # AOF: 컨테이너를 다시 띄워도 로그인 세션이 남습니다.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   library-user:
     <<: *app-common
@@ -72,6 +88,11 @@ services:
 
   ebook-user:
     <<: *app-common
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     build:
       context: ./ebook-commerce-service
       args:
@@ -87,6 +108,7 @@ services:
       <<: *app-env
       DB_USERNAME: ebook
       DB_PASSWORD: ${EBOOK_DB_PASSWORD}
+      REDIS_HOST: redis
       EBOOK_STORAGE_DIR: /data/ebook-files
       EBOOK_JWT_SECRET: ${EBOOK_JWT_SECRET:?.env에 EBOOK_JWT_SECRET을 설정하세요}
       # 도서관 서비스 API. 같은 compose 네트워크 안에서는 서비스 이름이 주소입니다.
@@ -96,6 +118,11 @@ services:
 
   ebook-admin:
     <<: *app-common
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     build:
       context: ./ebook-commerce-service
       args:
@@ -111,10 +138,12 @@ services:
       <<: *app-env
       DB_USERNAME: ebook
       DB_PASSWORD: ${EBOOK_DB_PASSWORD}
+      REDIS_HOST: redis
       EBOOK_STORAGE_DIR: /data/ebook-files
       EBOOK_ADMIN_LOGIN_ID: ${EBOOK_ADMIN_LOGIN_ID:-}
       EBOOK_ADMIN_PASSWORD: ${EBOOK_ADMIN_PASSWORD:-}
 
 volumes:
   oracle-data:
+  redis-data:
   ebook-files:

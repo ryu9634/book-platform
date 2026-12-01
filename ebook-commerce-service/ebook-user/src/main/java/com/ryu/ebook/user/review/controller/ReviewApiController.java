@@ -1,16 +1,13 @@
 package com.ryu.ebook.user.review.controller;
 
 import com.ryu.ebook.global.common.ApiResponse;
-import com.ryu.ebook.global.common.PageResponse;
+import com.ryu.ebook.global.common.CursorResponse;
 import com.ryu.ebook.review.repository.ReviewView;
 import com.ryu.ebook.user.review.dto.ReviewForm;
 import com.ryu.ebook.user.review.service.ReviewService;
 import jakarta.validation.Valid;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,10 +29,11 @@ public class ReviewApiController {
 
     private final ReviewService reviewService;
 
+    // 최신순, 커서 방식. 첫 요청은 cursor 없이 보내고 다음 요청에는 응답의 nextCursor를 그대로 넘깁니다.
     @GetMapping("/ebooks/{ebookId}/reviews")
-    public ApiResponse<PageResponse<ReviewView>> reviews(@PathVariable Long ebookId,
-            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ApiResponse.ok(PageResponse.from(reviewService.reviews(ebookId, pageable)));
+    public ApiResponse<CursorResponse<ReviewView>> reviews(@PathVariable Long ebookId,
+            @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.ok(reviewService.reviews(ebookId, cursor, size));
     }
 
     @PostMapping("/ebooks/{ebookId}/reviews")

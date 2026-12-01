@@ -174,6 +174,10 @@
   컬렉션이 필요한 페이징 조회는 `default_batch_fetch_size: 100`으로 해결합니다.
 - 쿼리 수는 `logging.level.org.hibernate.SQL=debug` 또는 p6spy로 확인하는 습관을 들입니다. N+1 해결 커밋에는 전후 쿼리 수를 메시지에 적습니다.
 - 카운트 쿼리가 무거워지면 `Slice`를 씁니다.
+- 계속 뒤로 넘겨 보는 API 목록(예: 리뷰)은 커서 방식으로 만듭니다. OFFSET은 건너뛸 행을 모두 읽고 버리기 때문입니다.
+  - 정렬 키가 겹칠 수 있으면(시각) ID를 함께 써서 순서를 고정하고, 같은 순서의 복합 인덱스를 만듭니다.
+  - 커서는 `TimeIdCursor`로 만들어 Base64 문자열로 내보내고, 응답은 `CursorResponse`를 씁니다. 한 건 더 조회해 다음 페이지 여부를 판단하므로 count 쿼리가 없습니다.
+  - 페이지 번호가 필요한 화면(관리자 목록 등)은 그대로 `Pageable`을 씁니다.
 - 복잡한 동적 조회는 QueryDSL, 화면에 필요한 컬럼만 필요하면 DTO Projection으로 바로 조회합니다.
   - QueryDSL은 OpenFeign 포크(`io.github.openfeign.querydsl`)를 씁니다. 원래 QueryDSL은 Hibernate 7을 지원하지 않습니다.
   - `XxxRepositoryCustom` 인터페이스와 `XxxRepositoryImpl` 구현을 만들고, `XxxRepository`가 Custom을 함께 상속합니다.

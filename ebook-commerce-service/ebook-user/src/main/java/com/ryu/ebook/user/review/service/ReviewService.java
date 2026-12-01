@@ -2,12 +2,15 @@ package com.ryu.ebook.user.review.service;
 
 import com.ryu.ebook.bookshelf.repository.BookshelfRepository;
 import com.ryu.ebook.ebook.repository.EbookRepository;
+import com.ryu.ebook.global.common.CursorResponse;
+import com.ryu.ebook.global.common.TimeIdCursor;
 import com.ryu.ebook.global.exception.BusinessException;
 import com.ryu.ebook.global.exception.ErrorCode;
 import com.ryu.ebook.review.domain.Review;
 import com.ryu.ebook.review.repository.ReviewRepository;
 import com.ryu.ebook.review.repository.ReviewSummary;
 import com.ryu.ebook.review.repository.ReviewView;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ReviewService {
+
+    private static final int MAX_CURSOR_SIZE = 100;
 
     private final ReviewRepository reviewRepository;
     private final BookshelfRepository bookshelfRepository;
@@ -63,8 +68,16 @@ public class ReviewService {
         return findOwned(memberId, reviewId);
     }
 
+    // 화면용 페이지 번호 방식 목록
     public Page<ReviewView> reviews(Long ebookId, Pageable pageable) {
         return reviewRepository.findViewsByEbook(ebookId, pageable);
+    }
+
+    // API용 커서 방식 목록. 한 건 더 조회해 다음 페이지가 있는지 판단합니다.
+    public CursorResponse<ReviewView> reviews(Long ebookId, String cursor, int size) {
+        int limit = Math.clamp(size, 1, MAX_CURSOR_SIZE);
+        List<ReviewView> rows = reviewRepository.findViewsByEbookAfter(ebookId, TimeIdCursor.decode(cursor), limit + 1);
+        return CursorResponse.of(rows, limit, view -> new TimeIdCursor(view.createdAt(), view.reviewId()));
     }
 
     public ReviewSummary summary(Long ebookId) {

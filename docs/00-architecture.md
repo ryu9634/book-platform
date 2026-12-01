@@ -70,7 +70,7 @@ library-core   com.ryu.library
 ├── global
 │   ├── config             JpaConfig(Auditing), ClockConfig
 │   ├── exception          ErrorCode, BusinessException, ErrorResponse, GlobalExceptionHandler(API 공통)
-│   └── common             BaseTimeEntity, ApiResponse, PageResponse
+│   └── common             BaseTimeEntity, ApiResponse, PageResponse, CursorResponse
 ├── member
 │   ├── domain             Member, MemberRole, MemberStatus
 │   ├── repository         MemberRepository

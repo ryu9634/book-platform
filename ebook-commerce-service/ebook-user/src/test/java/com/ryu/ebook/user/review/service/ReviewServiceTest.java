@@ -10,9 +10,14 @@ import static org.mockito.Mockito.verify;
 
 import com.ryu.ebook.bookshelf.repository.BookshelfRepository;
 import com.ryu.ebook.ebook.repository.EbookRepository;
+import com.ryu.ebook.global.common.CursorResponse;
+import com.ryu.ebook.global.common.TimeIdCursor;
 import com.ryu.ebook.global.exception.ErrorCode;
 import com.ryu.ebook.review.domain.Review;
 import com.ryu.ebook.review.repository.ReviewRepository;
+import com.ryu.ebook.review.repository.ReviewView;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -62,5 +67,37 @@ class ReviewServiceTest {
         assertThat(review.getContent()).isEqualTo("보통");
         assertThatThrownBy(() -> review.edit(6, "x")).extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT_VALUE);
         assertThatThrownBy(() -> review.edit(3, " ")).extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT_VALUE);
+    }
+
+    @Test
+    @DisplayName("커서 목록은 한 건 더 조회해 다음 페이지 여부를 판단하고, 마지막 행으로 다음 커서를 만든다")
+    void reviews_한건더조회_다음커서() {
+        // given: size 2로 요청하면 3건을 조회한다
+        LocalDateTime time = LocalDateTime.of(2026, 11, 3, 10, 0);
+        given(reviewRepository.findViewsByEbookAfter(10L, null, 3)).willReturn(List.of(view(3L, time), view(2L, time), view(1L, time)));
+
+        // when
+        CursorResponse<ReviewView> response = service.reviews(10L, null, 2);
+
+        // then
+        assertThat(response.content()).extracting(ReviewView::reviewId).containsExactly(3L, 2L);
+        assertThat(response.hasNext()).isTrue();
+        assertThat(TimeIdCursor.decode(response.nextCursor())).isEqualTo(new TimeIdCursor(time, 2L));
+    }
+
+    @Test
+    @DisplayName("커서 목록의 size는 1~100으로 제한한다")
+    void reviews_size범위밖_제한() {
+        // when
+        service.reviews(10L, null, 1000);
+        service.reviews(10L, null, 0);
+
+        // then
+        verify(reviewRepository).findViewsByEbookAfter(10L, null, 101);
+        verify(reviewRepository).findViewsByEbookAfter(10L, null, 2);
+    }
+
+    private ReviewView view(Long reviewId, LocalDateTime createdAt) {
+        return new ReviewView(reviewId, 5L, "홍길동", 5, "좋아요", createdAt, createdAt);
     }
 }

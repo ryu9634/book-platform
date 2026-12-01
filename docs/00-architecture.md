@@ -48,10 +48,11 @@
 | Session | Spring Session + Redis 7 (ebook 서비스) | 화면 로그인 세션을 Redis에 저장. 한 계정 한 로그인 |
 | Cache | Spring Cache + Redis (ebook 회원 앱) | 메인 화면 목록, 분류. 관리자 앱이 변경 후 삭제 |
 | Search | Elasticsearch 9 + Nori (ebook 서비스) | 전자책 검색. 공식 Java 클라이언트. 실패하면 DB 검색으로 대체 |
+| Event | Apache Kafka 4 (KRaft), 트랜잭션 아웃박스 (ebook 서비스) | 전자책 변경 → 검색 색인·임베딩 갱신. 재시도 후 DLT |
 | Vector | PostgreSQL 17 + pgvector, Spring AI `PgVectorStore`, Ollama `bge-m3` (ebook 서비스) | 챗봇의 의미 검색(RAG). 전자책 임베딩만 저장 |
 | Validation | spring-boot-starter-validation | |
 | API 문서 | springdoc-openapi | /swagger-ui.html |
-| Test | JUnit 5, Mockito, Testcontainers(Oracle `gvenzl/oracle-free:23-slim`, Redis, Elasticsearch, pgvector) | Boot 4에서는 `@MockBean` 대신 `@MockitoBean` |
+| Test | JUnit 5, Mockito, Testcontainers(Oracle `gvenzl/oracle-free:23-slim`, Redis, Elasticsearch, pgvector, Kafka) | Boot 4에서는 `@MockBean` 대신 `@MockitoBean` |
 | Build | Gradle 9 (Groovy DSL), Gradle Wrapper | |
 | CI | GitHub Actions | build + test |
 | AI | Spring AI 2.0.x + Anthropic Claude (`spring-ai-starter-model-anthropic`) | ebook 회원 앱의 도서 추천 챗봇. Boot 4.0~4.1 호환 라인(2.1.x는 Boot 4.2 기준). 도구 호출로 DB를 찾고, 답변은 SSE로 흘려 보냅니다(가상 스레드). 후보 검색은 키워드 검색과 벡터 검색을 합칩니다 |
@@ -174,6 +175,27 @@ DB 설계, 엔티티, 계층, 예외, 트랜잭션, 테스트, Git 등 두 서�
 - **가져온 ID는 DB에서 다시 읽습니다.** 키워드 검색과 같은 원칙입니다. 그 사이 숨겨진 책은 빠지고 가격은 항상 최신입니다.
 - 테스트는 실제 pgvector 컨테이너를 쓰고, 임베딩 모델만 결과가 고정된 대역(`KeywordEmbeddingModel`)으로 바꿉니다. 대역은 뜻을 이해하지 못하므로 "의미가 가까운 책이 실제로 나오는지"는 Ollama를 띄운 로컬에서 확인합니다.
 - `ebook.vector.enabled=false`(환경 변수 `EBOOK_VECTOR_ENABLED`)로 끌 수 있습니다.
+
+### 이벤트: 아웃박스와 Kafka (ebook 서비스)
+- 대상은 "전자책이 등록되거나 바뀌면 검색 색인과 임베딩을 갱신한다"입니다. 그 전에는 커밋 직후에 이 요청 안에서 바로 색인했고, 실패하면 로그만 남기고 잃어버렸습니다.
+  ```
+  [관리자 앱] 전자책 저장 + OUTBOX_EVENT 저장 (한 트랜잭션)
+      → 발행기(OutboxRelay, 1초마다): 발행 대기 이벤트를 순서대로 Kafka로 전송, 받았다는 답을 확인한 뒤 발행 완료로 표시
+      → 토픽 ebook-event (키 = 전자책 ID, 파티션 3)
+      → 컨슈머 그룹 ebook-search-indexer: Elasticsearch 색인
+      → 컨슈머 그룹 ebook-vector-indexer: 임베딩 저장
+      → 계속 실패하면 재시도(1초 간격 3번) 후 ebook-event.DLT
+  ```
+- **왜 아웃박스인가(이중 쓰기)**: DB 저장과 Kafka 전송을 따로 하면 둘 중 하나만 성공할 수 있습니다. 이벤트를 전자책과 같은 트랜잭션으로 DB에 저장해 두면, 전자책이 바뀌었으면 이벤트도 반드시 남고 롤백되면 함께 사라집니다. `OutboxPublisher`의 전파 옵션을 `MANDATORY`로 둬서 트랜잭션 없이 부르면 예외가 납니다.
+- **전달 보장은 "최소 한 번"입니다.** 발행기가 보낸 뒤 완료 표시 전에 죽으면 같은 이벤트를 한 번 더 보냅니다. 그래서 컨슈머가 멱등이어야 합니다. 이벤트에는 전자책 ID만 싣고 컨슈머가 DB에서 지금 값을 읽어 같은 ID로 덮어쓰므로, 두 번 받아도 늦게 받아도 결과가 같습니다. 처리한 이벤트 ID를 따로 기록하지 않아도 되는 이유입니다.
+- **순서**: 메시지 키가 전자책 ID라 같은 전자책의 이벤트는 같은 파티션에 순서대로 들어갑니다. 발행기는 하나가 실패하면 뒤의 이벤트를 보내지 않고 멈춥니다.
+- **컨슈머 그룹을 나눈 이유**: 그룹마다 읽은 위치를 따로 기억합니다. 임베딩 모델(Ollama)이 죽어 임베딩 쪽이 밀리거나 DLT로 가도 검색 색인은 영향을 받지 않습니다.
+- **실패 처리**: 리스너가 정상으로 끝나야 읽은 위치가 커밋됩니다(`ack-mode: record`). 실패하면 `DefaultErrorHandler`가 간격을 두고 다시 시도하고, 그래도 안 되면 `DeadLetterPublishingRecoverer`가 `ebook-event.DLT`로 보낸 뒤 다음 이벤트로 넘어갑니다. 실패한 이벤트 하나가 뒤를 영원히 막지 않으면서 버리지도 않습니다.
+- 프로듀서는 `acks=all`과 멱등 프로듀서(`enable.idempotence=true`)를 씁니다.
+- 발행기와 컨슈머는 관리자 앱에서 돕니다(정기 작업은 관리자 앱 한 대라는 기존 가정). 발행기를 여러 대에서 돌리면 같은 이벤트를 함께 읽어 중복 전송이 늘어납니다(결과는 같음).
+- DLT에 쌓인 이벤트를 다시 처리하는 기능은 없습니다. 지금은 원인을 고친 뒤 관리자 화면의 "검색 색인 다시 만들기"나 "임베딩 다시 만들기"로 맞춥니다.
+- 발행 완료된 아웃박스 행을 지우는 정리 작업도 아직 없습니다.
+- `ebook.event.enabled=false`(환경 변수 `EBOOK_EVENT_ENABLED`)면 Kafka 없이 예전처럼 커밋 직후에 바로 색인합니다.
 
 ### 결제: 카카오페이 (ebook 서비스)
 - 결제 수단은 테스트 결제(Mock PG)와 카카오페이 둘입니다. 카카오페이는 Secret key(`KAKAOPAY_SECRET_KEY`)가 있을 때만 주문서에 보입니다. 가맹점 코드는 카카오페이가 공개한 테스트용 `TC0ONETIME`이라 실제 돈이 나가지 않습니다.

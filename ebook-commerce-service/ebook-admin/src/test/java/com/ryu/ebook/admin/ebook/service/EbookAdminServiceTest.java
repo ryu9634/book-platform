@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.ryu.ebook.admin.ebook.dto.EbookForm;
+import com.ryu.ebook.admin.event.EbookChangeNotifier;
 import com.ryu.ebook.admin.global.cache.CatalogCacheEvictor;
 import com.ryu.ebook.category.repository.CategoryRepository;
 import com.ryu.ebook.ebook.EbookFixture;
@@ -33,8 +34,9 @@ class EbookAdminServiceTest {
     private final EbookFileStorage fileStorage = mock(EbookFileStorage.class);
     private final CatalogCacheEvictor catalogCacheEvictor = mock(CatalogCacheEvictor.class);
     private final EbookSearchIndexer searchIndexer = mock(EbookSearchIndexer.class);
+    private final EbookChangeNotifier ebookChangeNotifier = mock(EbookChangeNotifier.class);
     private final EbookAdminService service = new EbookAdminService(ebookRepository, categoryRepository, fileStorage,
-            catalogCacheEvictor, searchIndexer, mock(EbookVectorIndexer.class));
+            catalogCacheEvictor, searchIndexer, mock(EbookVectorIndexer.class), ebookChangeNotifier);
 
     private EbookForm form(long price, long salePrice) {
         EbookForm form = new EbookForm();

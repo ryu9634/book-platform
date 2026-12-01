@@ -329,6 +329,21 @@ erDiagram
 - 결제 전에 취소된 주문(직접 취소, 30분 미결제 자동 취소)의 쿠폰은 `AVAILABLE`로 되돌린다. 결제한 뒤 환불한 주문의 쿠폰은 되돌리지 않는다.
 - MEMBER_COUPON.STATUS의 `EXPIRED`는 아직 쓰지 않는다. 기간이 지난 쿠폰은 조회할 때 `VALID_TO`와 비교해 만료로 보여 준다.
 
+### OUTBOX_EVENT
+- 다른 시스템(Kafka)에 보낼 이벤트를 업무 데이터와 같은 트랜잭션으로 저장해 두는 테이블입니다(트랜잭션 아웃박스). 다른 테이블과 관계가 없어 ERD 그림에는 넣지 않았습니다.
+
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| OUTBOX_EVENT_ID | NUMBER(19) PK | 저장 순서. 발행기는 이 순서대로 보낸다 |
+| EVENT_KEY | VARCHAR2(36) UK | 이벤트 고유 ID(UUID). PK는 숫자로 두고 밖에 내보내는 값만 UUID |
+| TOPIC | VARCHAR2(100) | 보낼 Kafka 토픽 |
+| AGGREGATE_ID | NUMBER(19) | 메시지 키(전자책 ID). 같은 대상의 이벤트가 같은 파티션에 들어간다 |
+| EVENT_TYPE | VARCHAR2(50) | 예: EBOOK_CHANGED |
+| PAYLOAD | VARCHAR2(4000) | JSON |
+| STATUS | VARCHAR2(20) | PENDING(발행 대기), PUBLISHED(발행 완료). (STATUS, OUTBOX_EVENT_ID) 인덱스 |
+| ATTEMPT_COUNT, LAST_ERROR | | 전송 시도 횟수와 마지막 실패 원인 |
+| PUBLISHED_AT | TIMESTAMP | Kafka가 받았다고 답한 시각 |
+
 ### 챗봇 테이블
 | 컬럼 | 타입 | 설명 |
 |---|---|---|

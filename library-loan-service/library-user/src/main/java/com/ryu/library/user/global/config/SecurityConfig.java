@@ -72,6 +72,9 @@ public class SecurityConfig {
                         .requestMatchers("/", "/login", "/css/**", "/error").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/members/new").permitAll()
+                        // 상태 확인은 로드밸런서나 오케스트레이터가 로그인 없이 부릅니다. 지표는 내부 정보라 관리자만 봅니다.
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/books", "/books/*").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form

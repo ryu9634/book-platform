@@ -1,5 +1,7 @@
 package com.ryu.library.loan.service;
 
+import com.ryu.library.global.metrics.LibraryMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -53,6 +55,8 @@ class LoanServiceTest {
     private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final ReservationRepository reservationRepository = mock(ReservationRepository.class);
     private final LibraryPolicy policy = new LibraryPolicy(5, 14, 7, 1, 3);
+    private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+    private final LibraryMetrics metrics = new LibraryMetrics(meterRegistry);
     private LoanService loanService;
     private Member member;
     private BookCopy copy;
@@ -60,7 +64,7 @@ class LoanServiceTest {
     @BeforeEach
     void setUp() {
         loanService = new LoanService(loanRepository, bookRepository, bookCopyRepository, memberRepository,
-                reservationRepository, new ReservationHandOver(reservationRepository, policy, CLOCK), policy, CLOCK);
+                reservationRepository, new ReservationHandOver(reservationRepository, policy, CLOCK), policy, CLOCK, metrics);
         member = MemberFixture.activeMember();
         copy = BookCopy.create(BookFixture.book("9780000000041", "제목"), "LIB-000007-001");
         ReflectionTestUtils.setField(copy, "id", 70L);
@@ -82,6 +86,8 @@ class LoanServiceTest {
         assertThat(captor.getValue().getBookCopyId()).isEqualTo(70L);
         assertThat(captor.getValue().getDueDate()).isEqualTo(TODAY.plusDays(14));
         assertThat(copy.getStatus()).isEqualTo(BookCopyStatus.ON_LOAN);
+        // 대출 지표가 하나 오른다(예약 수령이 아닌 대출)
+        assertThat(meterRegistry.get("library.loan.created").tag("reserved", "false").counter().count()).isEqualTo(1);
     }
 
     @Test
@@ -96,6 +102,8 @@ class LoanServiceTest {
                 .hasMessageContaining("5권")
                 .extracting("errorCode").isEqualTo(ErrorCode.LOAN_LIMIT_EXCEEDED);
         assertThat(copy.getStatus()).isEqualTo(BookCopyStatus.AVAILABLE);
+        // 거부된 대출은 세지 않는다
+        assertThat(meterRegistry.find("library.loan.created").counter()).isNull();
     }
 
     @Test
@@ -177,6 +185,7 @@ class LoanServiceTest {
         assertThat(member.getStatus()).isEqualTo(MemberStatus.SUSPENDED);
         assertThat(member.getSuspendedUntil()).isEqualTo(TODAY.plusDays(3));
         assertThat(copy.getStatus()).isEqualTo(BookCopyStatus.AVAILABLE);
+        assertThat(meterRegistry.get("library.loan.returned").tag("overdue", "true").counter().count()).isEqualTo(1);
     }
 
     @Test

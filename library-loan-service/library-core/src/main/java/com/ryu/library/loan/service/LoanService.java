@@ -6,6 +6,7 @@ import com.ryu.library.book.repository.BookCopyRepository;
 import com.ryu.library.book.repository.BookRepository;
 import com.ryu.library.global.exception.BusinessException;
 import com.ryu.library.global.exception.ErrorCode;
+import com.ryu.library.global.metrics.LibraryMetrics;
 import com.ryu.library.global.policy.LibraryPolicy;
 import com.ryu.library.loan.domain.Loan;
 import com.ryu.library.loan.domain.LoanStatus;
@@ -45,6 +46,7 @@ public class LoanService {
     private final ReservationHandOver reservationHandOver;
     private final LibraryPolicy policy;
     private final Clock clock;
+    private final LibraryMetrics metrics;
 
     // 도서 단위 대출: 대출 가능한 권 중 하나를 고릅니다.
     // 두 회원이 같은 권을 동시에 고르면 BookCopy의 @Version 때문에 늦은 쪽 커밋이 실패하고 409로 안내됩니다.
@@ -64,7 +66,7 @@ public class LoanService {
                     .orElseThrow(() -> new BusinessException(ErrorCode.NO_AVAILABLE_COPY));
             held.lendToReserver();
             reservation.get().complete();
-            return saveLoan(memberId, held);
+            return saveLoan(memberId, held, true);
         }
 
         BookCopy copy = bookCopyRepository.findByBookIdAndStatusOrderByIdAsc(bookId, BookCopyStatus.AVAILABLE).stream()
@@ -86,11 +88,12 @@ public class LoanService {
 
     private Long lend(Long memberId, BookCopy copy) {
         copy.lend();
-        return saveLoan(memberId, copy);
+        return saveLoan(memberId, copy, false);
     }
 
-    private Long saveLoan(Long memberId, BookCopy copy) {
+    private Long saveLoan(Long memberId, BookCopy copy, boolean byReservation) {
         Loan loan = loanRepository.save(Loan.start(memberId, copy.getId(), LocalDateTime.now(clock), policy.loanDays()));
+        metrics.loanCreated(byReservation);
         log.info("book loaned. loanId={}, memberId={}, bookCopyId={}", loan.getId(), memberId, copy.getId());
         return loan.getId();
     }
@@ -123,6 +126,7 @@ public class LoanService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.COPY_NOT_FOUND));
         copy.returnToShelf();
         reservationHandOver.handOver(copy);
+        metrics.loanReturned(overdueDays > 0);
         log.info("book returned. loanId={}, memberId={}, overdueDays={}", loan.getId(), loan.getMemberId(), overdueDays);
     }
 

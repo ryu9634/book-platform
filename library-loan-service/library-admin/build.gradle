@@ -7,6 +7,9 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
+	// 상태 확인(/actuator/health)과 지표(/actuator/prometheus). Prometheus가 읽어 갈 수 있는 형식으로 내보냅니다.
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 	// 외부 API(국립중앙도서관) 호출용 RestClient.Builder 자동 구성
 	implementation 'org.springframework.boot:spring-boot-starter-restclient'
 	implementation 'nz.net.ultraq.thymeleaf:thymeleaf-layout-dialect'

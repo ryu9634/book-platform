@@ -3,6 +3,8 @@ package com.ryu.ebook.global.aop;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.ryu.ebook.global.metrics.ShopMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -65,6 +67,26 @@ class ExecutionTimeAspectTest {
 
         // then
         assertThat(output).doesNotContain("execution.");
+    }
+
+    @Test
+    @DisplayName("지표를 연결하면 실행 시간을 성공과 실패로 나눠 지표로도 남긴다")
+    void measure_지표기록() {
+        // given
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        AspectJProxyFactory factory = new AspectJProxyFactory(new Target());
+        factory.addAspect(new ExecutionTimeAspect(new ShopMetrics(registry)));
+        Target measured = factory.getProxy();
+
+        // when
+        measured.fast("인자");
+        assertThatThrownBy(measured::failing).isInstanceOf(IllegalStateException.class);
+
+        // then
+        assertThat(registry.get("ebook.external.call").tag("method", "Target.fast(..)").tag("outcome", "success")
+                .timer().count()).isEqualTo(1);
+        assertThat(registry.get("ebook.external.call").tag("method", "Target.failing()").tag("outcome", "failure")
+                .timer().count()).isEqualTo(1);
     }
 
     private static Target proxy(Target target) {

@@ -6,8 +6,11 @@ import com.ryu.ebook.ebook.search.EbookSearchClient;
 import com.ryu.ebook.ebook.search.EbookSearchIndexer;
 import com.ryu.ebook.ebook.vector.EbookVectorClient;
 import com.ryu.ebook.ebook.vector.EbookVectorIndexer;
+import com.ryu.ebook.outbox.domain.OutboxStatus;
 import com.ryu.ebook.outbox.repository.OutboxEventRepository;
 import com.ryu.ebook.outbox.service.OutboxPublisher;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import java.time.Clock;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
@@ -60,6 +63,16 @@ public class EbookEventConfig {
         EbookChangedConsumer ebookChangedConsumer(EbookRepository ebookRepository, EbookSearchClient searchClient,
                 EbookVectorClient vectorClient) {
             return new EbookChangedConsumer(ebookRepository, searchClient, vectorClient);
+        }
+
+        // 아직 보내지 못한 이벤트 수. 이 값이 계속 쌓이면 Kafka에 붙지 못하고 있다는 뜻입니다.
+        // 게이지는 지표를 읽어 갈 때마다 값을 다시 계산합니다(여기서는 count 쿼리 한 번).
+        @Bean
+        MeterBinder outboxPendingGauge(OutboxEventRepository outboxEventRepository) {
+            return registry -> Gauge.builder("ebook.outbox.pending", outboxEventRepository,
+                            repository -> repository.countByStatus(OutboxStatus.PENDING))
+                    .description("아직 Kafka로 보내지 못한 아웃박스 이벤트 수")
+                    .register(registry);
         }
 
         // 토픽이 없으면 만듭니다. 파티션 3개: 전자책 ID가 키라 같은 전자책의 이벤트는 늘 같은 파티션에 들어갑니다.

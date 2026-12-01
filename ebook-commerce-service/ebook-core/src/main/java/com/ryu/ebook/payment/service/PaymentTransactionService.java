@@ -5,6 +5,7 @@ import com.ryu.ebook.bookshelf.repository.BookshelfRepository;
 import com.ryu.ebook.ebook.repository.EbookRepository;
 import com.ryu.ebook.global.exception.BusinessException;
 import com.ryu.ebook.global.exception.ErrorCode;
+import com.ryu.ebook.global.metrics.ShopMetrics;
 import com.ryu.ebook.order.domain.OrderItem;
 import com.ryu.ebook.order.domain.Orders;
 import com.ryu.ebook.order.repository.OrdersRepository;
@@ -30,6 +31,7 @@ public class PaymentTransactionService {
     private final PaymentRepository paymentRepository;
     private final BookshelfRepository bookshelfRepository;
     private final EbookRepository ebookRepository;
+    private final ShopMetrics metrics;
     private final Clock clock;
 
     // 승인 전 확인: 본인 주문이고 결제 대기 중인지. 결제할 금액을 돌려줍니다.
@@ -88,6 +90,7 @@ public class PaymentTransactionService {
 
         if (!result.success()) {
             payment.fail(result.failReason());
+            metrics.paymentFailed(payment.getMethod().name());
             log.info("payment failed. orderNo={}, reason={}", orderNo, result.failReason());
             return false;
         }
@@ -105,6 +108,7 @@ public class PaymentTransactionService {
                             () -> bookshelfRepository.save(Bookshelf.acquire(order.getMemberId(), item.getEbookId(), item.getId(), now)));
             ebookRepository.findById(item.getEbookId()).ifPresent(ebook -> ebook.increaseSales());
         }
+        metrics.paymentApproved(payment.getMethod().name());
         log.info("payment approved. orderNo={}, tid={}", orderNo, result.tid());
         return true;
     }

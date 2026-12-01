@@ -24,6 +24,7 @@ import com.ryu.ebook.ebook.search.EbookSearchProperties;
 import com.ryu.ebook.ebook.search.EbookSearchCondition;
 import com.ryu.ebook.ebook.search.EbookSearchClient;
 import com.ryu.ebook.ebook.vector.EbookVectorClient;
+import com.ryu.ebook.global.metrics.ShopMetrics;
 import com.ryu.ebook.ebook.EbookFixture;
 import com.ryu.ebook.ebook.domain.Ebook;
 import com.ryu.ebook.ebook.domain.EbookStatus;
@@ -43,9 +44,10 @@ class EbookQueryServiceTest {
     private final EbookRepository ebookRepository = mock(EbookRepository.class);
     private final EbookSearchClient searchClient = mock(EbookSearchClient.class);
     private final EbookVectorClient vectorClient = mock(EbookVectorClient.class);
+    private final ShopMetrics metrics = mock(ShopMetrics.class);
     private final EbookQueryService service = new EbookQueryService(ebookRepository, mock(CategoryCacheService.class),
             mock(com.ryu.ebook.bookshelf.repository.BookshelfRepository.class), mock(com.ryu.ebook.cart.repository.CartRepository.class),
-            searchClient, new EbookSearchProperties(true, "ebook", 1000), vectorClient);
+            searchClient, new EbookSearchProperties(true, "ebook", 1000), vectorClient, metrics);
 
     @Test
     @DisplayName("정렬 값을 정해진 정렬로 바꿔 조회한다")

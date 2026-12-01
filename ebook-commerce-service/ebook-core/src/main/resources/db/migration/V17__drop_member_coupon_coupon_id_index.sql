@@ -1,0 +1,2 @@
+-- V16의 UNIQUE 제약이 만든 인덱스가 COUPON_ID로 시작하므로 COUPON_ID 단독 인덱스는 지웁니다.
+DROP INDEX IDX_MEMBER_COUPON_COUPON_ID;

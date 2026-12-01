@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/default}">
+<head>
+    <title>쿠폰 관리</title>
+</head>
+<body>
+<section layout:fragment="content">
+    <p th:if="${message}" class="alert" th:text="${message}">안내</p>
+    <h1>쿠폰 관리</h1>
+    <form th:action="@{/admin/coupons}" method="get" class="search">
+        <select name="active">
+            <option value="">전체</option>
+            <option value="true" th:selected="${active != null and active}">발급 중</option>
+            <option value="false" th:selected="${active != null and !active}">종료·중지</option>
+        </select>
+        <input type="text" name="keyword" th:value="${keyword}" placeholder="쿠폰 이름">
+        <button type="submit">검색</button>
+        <a class="button" th:href="@{/admin/coupons/new}">쿠폰 만들기</a>
+    </form>
+    <p th:if="${page.totalElements == 0}">쿠폰이 없습니다.</p>
+    <table th:unless="${page.totalElements == 0}" class="table">
+        <thead><tr><th>번호</th><th>이름</th><th>할인</th><th>최소 주문 금액</th><th>기간</th><th>발급</th><th>상태</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="c : ${page.content}">
+            <td th:text="${c.couponId()}">1</td>
+            <td th:text="${c.name()}">신규 가입 쿠폰</td>
+            <td th:text="${c.discountLabel()}">3,000원</td>
+            <td th:text="|${#numbers.formatInteger(c.minOrderAmount(), 1, 'COMMA')}원|">10,000원</td>
+            <td th:text="|${#temporals.format(c.validFrom(), 'yyyy-MM-dd HH:mm')} ~ ${#temporals.format(c.validTo(), 'yyyy-MM-dd HH:mm')}|">기간</td>
+            <td th:text="${c.issueLimit() != null} ? |${c.issuedCount()} / ${c.issueLimit()}| : |${c.issuedCount()} / 제한 없음|">0 / 100</td>
+            <td th:text="${c.issuable()} ? '발급 중' : (${c.status().name() == 'STOPPED'} ? '중지' : '종료')">발급 중</td>
+            <td>
+                <form th:if="${c.status().name() == 'ACTIVE'}" th:action="@{/admin/coupons/{id}/stop(id=${c.couponId()})}" method="post" class="inline">
+                    <button type="submit" class="link">발급 중지</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <nav class="pager" th:if="${page.totalPages > 1}">
+        <a th:if="${page.hasPrevious()}" th:href="@{/admin/coupons(page=${page.number - 1}, active=${active}, keyword=${keyword})}">이전</a>
+        <span th:text="|${page.number + 1} / ${page.totalPages}|">1 / 1</span>
+        <a th:if="${page.hasNext()}" th:href="@{/admin/coupons(page=${page.number + 1}, active=${active}, keyword=${keyword})}">다음</a>
+    </nav>
+</section>
+</body>
+</html>

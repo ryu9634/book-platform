@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/default}">
+<head>
+    <title>쿠폰 만들기</title>
+</head>
+<body>
+<section layout:fragment="content" class="medium">
+    <h1>쿠폰 만들기</h1>
+    <form th:action="@{/admin/coupons}" th:object="${couponForm}" method="post" class="form">
+        <p th:if="${#fields.hasGlobalErrors()}" class="alert error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">오류</p>
+        <label for="name">쿠폰 이름</label>
+        <input type="text" th:field="*{name}" maxlength="100">
+        <p class="field-error" th:errors="*{name}"></p>
+        <label for="discountType">할인 방식</label>
+        <select th:field="*{discountType}">
+            <option value="FIXED">정액 (원)</option>
+            <option value="RATE">정률 (%)</option>
+        </select>
+        <label for="discountValue">할인 값 (정액은 원, 정률은 1~100)</label>
+        <input type="number" th:field="*{discountValue}" min="1">
+        <p class="field-error" th:errors="*{discountValue}"></p>
+        <label for="minOrderAmount">최소 주문 금액 (원)</label>
+        <input type="number" th:field="*{minOrderAmount}" min="0">
+        <p class="field-error" th:errors="*{minOrderAmount}"></p>
+        <label for="maxDiscountAmount">최대 할인 금액 (원, 정률일 때만. 비우면 상한 없음)</label>
+        <input type="number" th:field="*{maxDiscountAmount}" min="1">
+        <p class="field-error" th:errors="*{maxDiscountAmount}"></p>
+        <label for="validFrom">시작 시각</label>
+        <input type="datetime-local" th:field="*{validFrom}">
+        <p class="field-error" th:errors="*{validFrom}"></p>
+        <label for="validTo">종료 시각</label>
+        <input type="datetime-local" th:field="*{validTo}">
+        <p class="field-error" th:errors="*{validTo}"></p>
+        <label for="issueLimit">발급 수량 (선착순. 비우면 제한 없음)</label>
+        <input type="number" th:field="*{issueLimit}" min="1">
+        <p class="field-error" th:errors="*{issueLimit}"></p>
+        <button type="submit" class="button">만들기</button>
+        <a th:href="@{/admin/coupons}">취소</a>
+    </form>
+</section>
+</body>
+</html>

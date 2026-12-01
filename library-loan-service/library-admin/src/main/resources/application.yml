@@ -5,6 +5,20 @@ spring:
     import: classpath:application-core.yml
   profiles:
     default: local
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Redis가 죽었을 때 요청이 오래 매달리지 않게 합니다.
+      connect-timeout: 2s
+      timeout: 2s
+  # 화면 로그인 세션을 Redis에 저장합니다. 앱을 재시작하거나 여러 대로 늘려도 로그인이 유지됩니다.
+  session:
+    timeout: 30m
+    data:
+      redis:
+        # 다른 앱과 같은 Redis를 쓰므로 키 앞부분을 나눕니다.
+        namespace: library-admin:session
 
 # 상태 확인과 지표. 상태(/actuator/health)는 누구나, 지표는 관리자만 볼 수 있습니다(SecurityConfig).
 management:
@@ -18,12 +32,12 @@ management:
       show-details: when-authorized
       roles: ADMIN
       # 살아 있는지(liveness)와 요청을 받을 준비가 됐는지(readiness)를 나눠 답합니다.
-      # readiness에는 없으면 서비스가 안 되는 DB만 넣습니다.
+      # readiness에는 없으면 서비스가 안 되는 DB와 Redis(세션)만 넣습니다.
       probes:
         enabled: true
       group:
         readiness:
-          include: readinessState,db
+          include: readinessState,db,redis
   health:
     # 검색 엔진은 죽어도 DB 검색으로 넘어가므로 앱 상태를 DOWN으로 만들지 않습니다.
     elasticsearch:
@@ -35,6 +49,14 @@ management:
 
 server:
   port: 9081
+  servlet:
+    session:
+      cookie:
+        # 같은 호스트(localhost)의 다른 포트로 띄운 앱끼리는 쿠키가 포트를 가리지 않아 서로 덮어씁니다.
+        # 쿠키 이름을 앱마다 다르게 둡니다.
+        name: LIBRARY_ADMIN_SESSION
+        http-only: true
+        same-site: lax
 
 # 첫 관리자 계정. 값은 환경 변수로만 넣습니다. 비어 있으면 계정을 만들지 않습니다.
 library:

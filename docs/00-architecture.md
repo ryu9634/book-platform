@@ -45,7 +45,7 @@
 | DB | Oracle 23 Free (Docker) | ID는 SEQUENCE 전략 |
 | Migration | Flyway (`spring-boot-starter-flyway`, `flyway-database-oracle`) | 서비스별 스키마에 각자 적용, `ddl-auto: validate` |
 | Security | Spring Security | 화면: 세션(Form Login), API: JWT. SecurityFilterChain 2개로 분리 |
-| Session | Spring Session + Redis 7 (ebook 서비스) | 화면 로그인 세션을 Redis에 저장. 한 계정 한 로그인 |
+| Session | Spring Session + Redis 7 (두 서비스) | 화면 로그인 세션을 Redis에 저장. 한 계정 한 로그인 |
 | Cache | Spring Cache + Redis (ebook 회원 앱) | 메인 화면 목록, 분류. 관리자 앱이 변경 후 삭제 |
 | Search | Elasticsearch 9 + Nori (두 서비스) | 도서·전자책 검색. 공식 Java 클라이언트. 실패하면 DB 검색으로 대체 |
 | Metrics | Spring Boot Actuator, Micrometer (두 서비스) | 상태 확인, Prometheus 형식 지표, 업무 지표 |
@@ -131,10 +131,10 @@ DB 설계, 엔티티, 계층, 예외, 트랜잭션, 테스트, Git 등 두 서�
 - 서명 키는 환경 변수 `LIBRARY_JWT_SECRET`(32바이트 이상)로만 넣습니다. 없거나 짧으면 앱이 시작되지 않습니다.
 - 화면 세션 쿠키로는 API가 인증되지 않습니다. API 체인은 세션을 읽지 않습니다.
 
-### 화면 세션 저장소 (ebook 서비스: Redis)
-- ebook 서비스의 user, admin 앱은 로그인 세션을 톰캣 메모리가 아니라 Redis에 둡니다(Spring Session). 앱을 재시작하거나 여러 대로 늘려도 로그인이 유지됩니다. 도서관 서비스는 아직 메모리 세션입니다.
-- 두 앱이 같은 Redis를 쓰므로 키 이름 공간을 나눕니다: `ebook-user:session:*`, `ebook-admin:session:*`.
-- 쿠키 이름도 앱마다 다릅니다(`EBOOK_USER_SESSION`, `EBOOK_ADMIN_SESSION`). 쿠키는 포트를 가리지 않아, 같은 호스트에 두 앱을 띄우면 같은 이름의 쿠키가 서로 덮어쓰기 때문입니다.
+### 화면 세션 저장소 (Redis)
+- 두 서비스의 user, admin 앱은 로그인 세션을 톰캣 메모리가 아니라 Redis에 둡니다(Spring Session). 앱을 재시작하거나 여러 대로 늘려도 로그인이 유지됩니다. 네 앱이 같은 Redis를 쓰고 키 앞부분(`ebook-user:session`, `library-admin:session` 등)과 쿠키 이름(`EBOOK_USER_SESSION`, `LIBRARY_USER_SESSION` 등)으로 나눕니다.
+- 같은 Redis를 쓰므로 앱마다 키 이름 공간을 나눕니다: `ebook-user:session:*`, `ebook-admin:session:*`, `library-user:session:*`, `library-admin:session:*`.
+- 쿠키 이름도 앱마다 다릅니다(`EBOOK_USER_SESSION`, `EBOOK_ADMIN_SESSION`, `LIBRARY_USER_SESSION`, `LIBRARY_ADMIN_SESSION`). 쿠키는 포트를 가리지 않아, 같은 호스트에 두 앱을 띄우면 같은 이름의 쿠키가 서로 덮어쓰기 때문입니다.
 - 회원 앱은 한 계정이 한 곳에서만 로그인합니다. 새로 로그인하면 먼저 로그인한 세션이 만료되어 `/login?expired`로 갑니다.
   Spring Security의 기본 `SessionRegistry`는 그 서버의 메모리만 보므로, Redis의 색인(회원 아이디 → 세션)을 보는 `SpringSessionBackedSessionRegistry`를 씁니다(`repository-type: indexed`).
 - 세션에는 엔티티가 아니라 `LoginMember`(ID, 아이디, 이름, 권한)만 들어갑니다. JDK 직렬화로 저장하므로 이 클래스의 필드를 바꾸면 이전 세션은 읽지 못해 다시 로그인해야 합니다.
@@ -205,7 +205,7 @@ DB 설계, 엔티티, 계층, 예외, 트랜잭션, 테스트, Git 등 두 서�
 - 분산 추적(Zipkin)은 넣지 않았습니다.
 
 #### 도서관 서비스
-- 같은 규칙으로 엔드포인트를 엽니다(상태는 누구나, 지표는 ADMIN). readiness에는 DB만 넣었습니다(세션이 Redis에 있지 않음).
+- 같은 규칙으로 엔드포인트를 엽니다(상태는 누구나, 지표는 ADMIN). readiness에는 DB와 Redis(세션)를 넣었습니다.
 - 업무 지표는 `LibraryMetrics` 한곳에서 기록합니다.
 
 | 지표 | 종류 | 태그 | 의미 |

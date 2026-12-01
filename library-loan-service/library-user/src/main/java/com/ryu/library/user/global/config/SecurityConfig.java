@@ -1,5 +1,7 @@
 package com.ryu.library.user.global.config;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.core.session.SessionRegistry;
 import com.ryu.library.global.security.ApiSecurityErrorHandler;
 import com.ryu.library.user.global.security.LoginMemberDetailsService;
 import com.ryu.library.user.global.security.ViewAccessDeniedHandler;
@@ -66,7 +68,11 @@ public class SecurityConfig {
     // 화면: 세션 기반 폼 로그인. CSRF 보호를 켜 두고, Thymeleaf의 th:action 폼에는 토큰이 자동으로 들어갑니다.
     @Bean
     @Order(2)
-    public SecurityFilterChain formLoginFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain formLoginFilterChain(HttpSecurity http,
+            ObjectProvider<SessionRegistry> sessionRegistry) throws Exception {
+        // 한 계정은 한 곳에서만 로그인합니다. 다른 곳에서 새로 로그인하면 먼저 로그인한 세션이 만료됩니다.
+        // SessionRegistry는 세션 저장소(Redis)가 있을 때만 있습니다. 컨트롤러만 띄우는 테스트에는 없으므로 있을 때만 겁니다.
+        sessionRegistry.ifAvailable(registry -> configureSingleSession(http, registry));
         return http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/login", "/css/**", "/error").permitAll()
@@ -85,5 +91,12 @@ public class SecurityConfig {
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
                 .exceptionHandling(e -> e.accessDeniedHandler(new ViewAccessDeniedHandler("/login")))
                 .build();
+    }
+
+    private void configureSingleSession(HttpSecurity http, SessionRegistry registry) {
+        http.sessionManagement(session -> session
+                .maximumSessions(1)
+                .sessionRegistry(registry)
+                .expiredUrl("/login?expired"));
     }
 }

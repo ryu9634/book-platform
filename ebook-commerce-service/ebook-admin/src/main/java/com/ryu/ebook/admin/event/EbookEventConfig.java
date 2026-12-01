@@ -10,6 +10,7 @@ import com.ryu.ebook.outbox.repository.OutboxEventRepository;
 import com.ryu.ebook.outbox.service.OutboxPublisher;
 import java.time.Clock;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.common.TopicPartition;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -41,6 +42,8 @@ public class EbookEventConfig {
     @ConditionalOnProperty(prefix = "ebook.event", name = "enabled", havingValue = "true")
     static class KafkaEventConfig {
 
+        static final String DEAD_LETTER_SUFFIX = ".DLT";
+
         @Bean
         EbookChangeNotifier outboxEbookChangeNotifier(OutboxPublisher outboxPublisher) {
             return new OutboxEbookChangeNotifier(outboxPublisher);
@@ -68,7 +71,7 @@ public class EbookEventConfig {
         // 다시 시도해도 실패한 이벤트가 가는 곳(Dead Letter Topic). 원본과 파티션 수를 맞춰 같은 파티션 번호로 보낼 수 있게 합니다.
         @Bean
         NewTopic ebookEventDeadLetterTopic() {
-            return TopicBuilder.name(EbookChangedEvent.TOPIC + ".DLT").partitions(3).replicas(1).build();
+            return TopicBuilder.name(EbookChangedEvent.TOPIC + DEAD_LETTER_SUFFIX).partitions(3).replicas(1).build();
         }
 
         /**
@@ -78,7 +81,11 @@ public class EbookEventConfig {
          */
         @Bean
         DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafkaTemplate, EbookEventProperties properties) {
-            return new DefaultErrorHandler(new DeadLetterPublishingRecoverer(kafkaTemplate),
+            // 보낼 토픽을 직접 정합니다. 라이브러리 기본 이름은 버전에 따라 다릅니다(이 버전은 "{토픽}-dlt").
+            // 위에서 만든 "{토픽}.DLT"의, 원본과 같은 번호의 파티션으로 보냅니다.
+            DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate,
+                    (record, exception) -> new TopicPartition(record.topic() + DEAD_LETTER_SUFFIX, record.partition()));
+            return new DefaultErrorHandler(recoverer,
                     new FixedBackOff(properties.retryInterval().toMillis(), properties.maxRetries()));
         }
     }

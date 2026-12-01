@@ -1,5 +1,8 @@
 package com.ryu.ebook.user.order.service;
 
+import java.util.List;
+import com.ryu.ebook.payment.service.KakaoPayService;
+import com.ryu.ebook.payment.domain.PaymentMethod;
 import com.ryu.ebook.bookshelf.domain.Bookshelf;
 import com.ryu.ebook.bookshelf.repository.BookshelfRepository;
 import com.ryu.ebook.global.policy.EbookPolicy;
@@ -32,7 +35,14 @@ public class OrderQueryService {
     private final PaymentRepository paymentRepository;
     private final BookshelfRepository bookshelfRepository;
     private final EbookPolicy policy;
+    private final KakaoPayService kakaoPayService;
     private final Clock clock;
+
+    // 주문서에서 고를 수 있는 결제 수단. 카카오페이는 Secret key가 설정된 환경에서만 보여 줍니다.
+    public List<PaymentMethod> paymentMethods() {
+        return kakaoPayService.isAvailable() ? List.of(PaymentMethod.KAKAOPAY, PaymentMethod.MOCK)
+                : List.of(PaymentMethod.MOCK);
+    }
 
     public CheckoutResponse checkout(Long memberId, Collection<Long> ebookIds) {
         return CheckoutResponse.of(orderService.orderableEbooks(memberId, ebookIds),

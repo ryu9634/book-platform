@@ -1,6 +1,7 @@
 package com.ryu.ebook.admin.ebook.service;
 
 import com.ryu.ebook.admin.ebook.dto.AdminEbookResponse;
+import com.ryu.ebook.admin.event.EbookChangeNotifier;
 import com.ryu.ebook.admin.global.cache.CatalogCacheEvictor;
 import com.ryu.ebook.admin.ebook.dto.CategoryOption;
 import com.ryu.ebook.admin.ebook.dto.EbookForm;
@@ -39,6 +40,7 @@ public class EbookAdminService {
     private final CatalogCacheEvictor catalogCacheEvictor;
     private final EbookSearchIndexer searchIndexer;
     private final EbookVectorIndexer vectorIndexer;
+    private final EbookChangeNotifier ebookChangeNotifier;
 
     public Page<AdminEbookResponse> search(EbookStatus status, String keyword, Pageable pageable) {
         var statuses = status == null ? EnumSet.allOf(EbookStatus.class) : EnumSet.of(status);
@@ -73,8 +75,7 @@ public class EbookAdminService {
                 .build();
         Long id = ebookRepository.save(ebook).getId();
         catalogCacheEvictor.evictEbookDependentCaches();
-        searchIndexer.indexAfterCommit(ebook);
-        vectorIndexer.indexAfterCommit(ebook);
+ebookChangeNotifier.changed(ebook);
         log.info("ebook registered. ebookId={}", id);
         return id;
     }
@@ -87,8 +88,7 @@ public class EbookAdminService {
                 form.getDescription(), form.getCoverImageUrl(), form.getPrice(), form.getSalePrice(),
                 form.getPublishedDate());
         catalogCacheEvictor.evictEbookDependentCaches();
-        searchIndexer.indexAfterCommit(ebook);
-        vectorIndexer.indexAfterCommit(ebook);
+ebookChangeNotifier.changed(ebook);
         log.info("ebook updated. ebookId={}", ebookId);
     }
 
@@ -98,8 +98,7 @@ public class EbookAdminService {
         ebook.changeStatus(status);
         catalogCacheEvictor.evictEbookDependentCaches();
         // 상태도 색인에 있습니다. 숨긴 전자책이 검색에 나오지 않게 다시 색인합니다.
-        searchIndexer.indexAfterCommit(ebook);
-        vectorIndexer.indexAfterCommit(ebook);
+ebookChangeNotifier.changed(ebook);
         log.info("ebook status changed. ebookId={}, status={}", ebookId, status);
     }
 

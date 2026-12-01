@@ -13,6 +13,7 @@ import com.ryu.ebook.payment.gateway.PaymentGateway.PgResult;
 import com.ryu.ebook.payment.repository.PaymentRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,15 +33,44 @@ public class PaymentTransactionService {
     private final Clock clock;
 
     // 승인 전 확인: 본인 주문이고 결제 대기 중인지. 결제할 금액을 돌려줍니다.
+    // 카카오페이로 만든 주문은 테스트 결제로 승인할 수 없습니다. 돈을 내지 않고 결제 완료가 되기 때문입니다.
     @Transactional(readOnly = true)
     public long prepare(Long memberId, String orderNo) {
+        PendingPayment pending = preparePending(memberId, orderNo);
+        if (pending.kakaoPay()) {
+            throw new BusinessException(ErrorCode.PAYMENT_FAILED, "카카오페이로 결제해야 하는 주문입니다.");
+        }
+        return pending.amount();
+    }
+
+    // 결제 대기 중인 본인 주문의 결제 정보. PG에 보낼 상품 이름은 "첫 책 제목 외 n건"으로 만듭니다.
+    @Transactional(readOnly = true)
+    public PendingPayment preparePending(Long memberId, String orderNo) {
         Orders order = ordersRepository.findByOrderNo(orderNo)
                 .filter(o -> o.isOwnedBy(memberId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
         if (!order.isPending()) {
             throw new BusinessException(ErrorCode.ORDER_NOT_PENDING);
         }
-        return order.getPaidAmount();
+        Payment payment = paymentRepository.findByOrderId(order.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+        List<OrderItem> items = order.getItems();
+        String itemName = items.size() == 1 ? items.get(0).getTitleSnapshot()
+                : items.get(0).getTitleSnapshot() + " 외 " + (items.size() - 1) + "건";
+        return new PendingPayment(order.getPaidAmount(), payment.isKakaoPay(), payment.getPgTid(), itemName, items.size());
+    }
+
+    // 결제 준비 단계에서 PG가 준 결제 고유번호를 적어 둡니다.
+    @Transactional
+    public void rememberPgTid(String orderNo, String pgTid) {
+        Orders order = ordersRepository.findByOrderNo(orderNo)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+        paymentRepository.findByOrderId(order.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND))
+                .assignPgTid(pgTid);
+    }
+
+    public record PendingPayment(long amount, boolean kakaoPay, String pgTid, String itemName, int itemCount) {
     }
 
     // PG 결과를 반영합니다. 주문 행을 잠근 뒤 상태를 다시 확인하므로 같은 주문에 승인이 두 번 반영되지 않습니다.

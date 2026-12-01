@@ -67,6 +67,18 @@ public class Payment extends BaseTimeEntity {
         return new Payment(orderId, method, amount);
     }
 
+    // 카카오페이처럼 준비와 승인이 나뉜 PG는 준비 단계에서 받은 결제 고유번호를 적어 두고, 승인할 때 다시 씁니다.
+    public void assignPgTid(String pgTid) {
+        if (status != PaymentStatus.READY && status != PaymentStatus.FAILED) {
+            throw new BusinessException(ErrorCode.ORDER_NOT_PENDING);
+        }
+        this.pgTid = pgTid;
+    }
+
+    public boolean isKakaoPay() {
+        return method == PaymentMethod.KAKAOPAY;
+    }
+
     public void approve(String pgTid, LocalDateTime now) {
         if (status != PaymentStatus.READY && status != PaymentStatus.FAILED) {
             throw new BusinessException(ErrorCode.ORDER_NOT_PENDING);

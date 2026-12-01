@@ -53,6 +53,16 @@ ebook:
     # bge-m3의 벡터 길이. 임베딩 모델을 바꾸면 이 값을 맞추고 테이블을 지운 뒤 다시 색인합니다.
     dimensions: 1024
     similarity-threshold: 0.5
+  # 카카오페이 온라인 결제. Secret key가 비어 있으면 카카오페이 결제 수단을 보여 주지 않고 테스트 결제만 씁니다.
+  # TC0ONETIME은 카카오페이가 공개한 테스트용 가맹점 코드라 실제 돈이 나가지 않습니다.
+  kakaopay:
+    secret-key: ${KAKAOPAY_SECRET_KEY:}
+    cid: ${KAKAOPAY_CID:TC0ONETIME}
+    base-url: https://open-api.kakaopay.com
+    # 카카오페이 결제 화면에서 돌아올 회원 앱 주소(브라우저에서 보이는 주소)
+    return-base-url: ${EBOOK_PUBLIC_URL:http://localhost:8082}
+    connect-timeout: 3s
+    read-timeout: 10s
   # 전자책 검색. false면 검색 엔진 없이 DB의 LIKE 검색만 씁니다.
   search:
     enabled: ${EBOOK_SEARCH_ENABLED:true}

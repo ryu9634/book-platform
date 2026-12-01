@@ -1,4 +1,4 @@
-# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle(ebook은 Redis, Elasticsearch, pgvector도) 컨테이너를 띄웁니다(러너에 Docker 있음).
+# 두 서비스를 따로 빌드하고 테스트합니다. 통합 테스트는 Testcontainers로 Oracle(ebook은 Redis, Elasticsearch, pgvector, Kafka도) 컨테이너를 띄웁니다(러너에 Docker 있음).
 name: CI
 
 on:
@@ -55,6 +55,11 @@ jobs:
       - name: Pull pgvector image
         if: matrix.service == 'ebook-commerce-service'
         run: docker pull pgvector/pgvector:0.8.2-pg17
+
+      # ebook 서비스의 이벤트 흐름 통합 테스트가 쓰는 Kafka
+      - name: Pull Kafka image
+        if: matrix.service == 'ebook-commerce-service'
+        run: docker pull apache/kafka:4.2.1
 
       - name: Build and test
         run: ./gradlew build --no-daemon --console=plain

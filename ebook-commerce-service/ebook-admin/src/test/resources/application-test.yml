@@ -3,6 +3,8 @@ spring:
     password: unused  # Testcontainers가 접속 정보를 덮어씁니다.
 
 ebook:
+  event:
+    enabled: false  # Kafka 없이 동작합니다. 이벤트 흐름 테스트만 따로 켭니다.
   vector:
     enabled: false
   search:

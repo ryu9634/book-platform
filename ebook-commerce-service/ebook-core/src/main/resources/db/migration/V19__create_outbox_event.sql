@@ -1,0 +1,23 @@
+-- 트랜잭션 아웃박스. "DB를 바꿨다"와 "이벤트를 보낸다"를 따로 하면 둘 중 하나만 성공할 수 있습니다(이중 쓰기).
+-- 이벤트를 업무 데이터와 같은 트랜잭션으로 이 테이블에 저장해 두고, 발행기가 따로 읽어 Kafka로 보냅니다.
+CREATE SEQUENCE OUTBOX_EVENT_SEQ START WITH 1 INCREMENT BY 50 NOCACHE;
+
+CREATE TABLE OUTBOX_EVENT (
+    OUTBOX_EVENT_ID  NUMBER(19)           NOT NULL,
+    EVENT_KEY        VARCHAR2(36 CHAR)    NOT NULL,     -- 이벤트 고유 ID(UUID). 컨슈머가 중복을 가려낼 때 씁니다.
+    TOPIC            VARCHAR2(100 CHAR)   NOT NULL,
+    AGGREGATE_ID     NUMBER(19)           NOT NULL,     -- 메시지 키. 같은 대상의 이벤트가 같은 파티션에 들어가 순서가 유지됩니다.
+    EVENT_TYPE       VARCHAR2(50 CHAR)    NOT NULL,
+    PAYLOAD          VARCHAR2(4000 CHAR)  NOT NULL,     -- JSON
+    STATUS           VARCHAR2(20)         DEFAULT 'PENDING' NOT NULL,
+    ATTEMPT_COUNT    NUMBER(10)           DEFAULT 0 NOT NULL,
+    LAST_ERROR       VARCHAR2(500 CHAR),
+    PUBLISHED_AT     TIMESTAMP,
+    CREATED_AT       TIMESTAMP            NOT NULL,
+    UPDATED_AT       TIMESTAMP            NOT NULL,
+    CONSTRAINT PK_OUTBOX_EVENT           PRIMARY KEY (OUTBOX_EVENT_ID),
+    CONSTRAINT UK_OUTBOX_EVENT_EVENT_KEY UNIQUE (EVENT_KEY),
+    CONSTRAINT CK_OUTBOX_EVENT_STATUS    CHECK (STATUS IN ('PENDING', 'PUBLISHED'))
+);
+-- 발행기는 PENDING을 저장된 순서대로 읽습니다.
+CREATE INDEX IDX_OUTBOX_EVENT_STATUS_ID ON OUTBOX_EVENT (STATUS, OUTBOX_EVENT_ID);

@@ -36,7 +36,7 @@ public class OrderViewController {
             @RequestParam(required = false) List<Long> ebookIds, Model model, RedirectAttributes redirectAttributes) {
         try {
             model.addAttribute("checkout", orderQueryService.checkout(loginMember.getMemberId(), ebookIds == null ? List.of() : ebookIds));
-            model.addAttribute("methods", PaymentMethod.values());
+            model.addAttribute("methods", orderQueryService.paymentMethods());
             return "order/checkout";
         } catch (BusinessException e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());

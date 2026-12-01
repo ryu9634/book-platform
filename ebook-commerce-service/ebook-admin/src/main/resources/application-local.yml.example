@@ -12,6 +12,9 @@ ebook:
   admin:
     initial-login-id:
     initial-password:
+  # 카카오페이 Secret key(dev). 카카오페이로 결제한 주문을 관리자가 환불할 때 필요합니다.
+  kakaopay:
+    secret-key:
   # 챗봇 의미 검색용 벡터 저장소(pgvector) 비밀번호. 루트 .env의 PGVECTOR_PASSWORD와 같은 값을 직접 넣습니다.
   vector:
     password:

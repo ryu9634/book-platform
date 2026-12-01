@@ -11,6 +11,7 @@ import com.ryu.ebook.order.domain.OrderStatus;
 import com.ryu.ebook.order.domain.Orders;
 import com.ryu.ebook.order.repository.OrdersRepository;
 import com.ryu.ebook.payment.domain.Payment;
+import com.ryu.ebook.payment.domain.PaymentMethod;
 import com.ryu.ebook.payment.repository.PaymentRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -40,7 +41,8 @@ public class RefundTransactionService {
                 .filter(o -> o.isOwnedBy(memberId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
         OrderItem item = validateMemberRefundable(order, orderItemId);
-        return new RefundTarget(approvedPayment(order).getPgTid(), item.getPaidAmount(), List.of(orderItemId));
+        Payment payment = approvedPayment(order);
+        return new RefundTarget(payment.getPgTid(), payment.getMethod(), item.getPaidAmount(), List.of(orderItemId));
     }
 
     // 관리자 강제 환불: 결제 완료 주문의 남은 항목 전부. 기간과 열람 조건을 보지 않습니다.
@@ -53,7 +55,9 @@ public class RefundTransactionService {
         }
         List<OrderItem> remaining = order.getItems().stream().filter(i -> !i.isRefunded()).toList();
         long amount = remaining.stream().mapToLong(OrderItem::getPaidAmount).sum();
-        return new RefundTarget(approvedPayment(order).getPgTid(), amount, remaining.stream().map(OrderItem::getId).toList());
+        Payment payment = approvedPayment(order);
+        return new RefundTarget(payment.getPgTid(), payment.getMethod(), amount,
+                remaining.stream().map(OrderItem::getId).toList());
     }
 
     // 주문을 잠그고 조건을 다시 확인한 뒤 반영합니다. 같은 항목을 동시에 두 번 환불하지 못하게 합니다.
@@ -100,6 +104,6 @@ public class RefundTransactionService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.REFUND_NOT_ALLOWED, "승인된 결제가 없습니다."));
     }
 
-    public record RefundTarget(String pgTid, long amount, List<Long> orderItemIds) {
+    public record RefundTarget(String pgTid, PaymentMethod method, long amount, List<Long> orderItemIds) {
     }
 }

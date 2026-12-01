@@ -64,7 +64,7 @@ flowchart LR
 | 5 | 회원가입 | GET/POST `/members/new` | 전체 | 가입 시 CART 자동 생성 |
 | 6 | 장바구니 | GET `/cart` | USER | 담긴 항목, 합계, 항목 삭제, 선택 주문 |
 | 7 | 주문서 | GET `/orders/checkout?itemIds=` 또는 `?ebookId=` | USER | 주문 항목 확인, 결제 수단 선택, 쓸 수 있는 내 쿠폰 선택(쿠폰별 할인액 표시), 합계. POST로 주문 생성(PENDING) |
-| 8 | 결제 | GET `/orders/{orderNo}/payment` | USER | Mock PG 화면: [결제 승인] [결제 실패 시뮬레이션] [취소] |
+| 8 | 결제 | GET `/orders/{orderNo}/payment`, POST `/orders/{orderNo}/payment/kakaopay/ready`, GET `/orders/{orderNo}/payment/kakaopay/{approve,cancel,fail}` | USER | 테스트 결제: [결제 승인] [결제 실패 시뮬레이션] [취소]. 카카오페이: [카카오페이로 결제] → 카카오페이 결제 화면 → 승인하고 돌아오면 완료 |
 | 9 | 주문 완료 | GET `/orders/{orderNo}/complete` | USER | 주문번호, 결제 금액, [내 서재로] |
 | 10 | 주문 내역 | GET `/orders` | USER | 주문 목록, 상태, 페이징 |
 | 11 | 주문 상세 | GET `/orders/{orderNo}` | USER | 항목별 상태, 결제 정보, 항목별 [환불 요청] (조건 충족 시) |
@@ -139,7 +139,8 @@ STOP_SALE / HIDDEN       → "판매 중지된 도서입니다" (보유자는 �
 | GET/POST/DELETE | `/api/v1/cart`, `/api/v1/cart/items`, `/api/v1/cart/items/{id}` | USER | 장바구니 |
 | POST | `/api/v1/orders` | USER | 주문 생성 `{ ebookIds[], method, memberCouponId? }`. 쓸 수 없는 쿠폰 400 `CP006` |
 | GET | `/api/v1/orders`, `/api/v1/orders/{orderNo}` | USER | 주문 내역, 상세 |
-| POST | `/api/v1/orders/{orderNo}/payment/approve` | USER | 결제 승인 |
+| POST | `/api/v1/orders/{orderNo}/payment/approve` | USER | 결제 승인(테스트 결제). 카카오페이 주문은 402 `P002` |
+| POST | `/api/v1/orders/{orderNo}/payment/kakaopay/ready` | USER | 카카오페이 결제 준비. `{ redirectUrl, alreadyPaid }`. 클라이언트가 `redirectUrl`을 열면 승인 후 회원 앱 화면으로 돌아옴 |
 | POST | `/api/v1/orders/{orderNo}/cancel` | USER | PENDING 주문 취소 |
 | POST | `/api/v1/orders/{orderNo}/items/{itemId}/refund` | USER | 항목 환불 |
 | GET | `/api/v1/bookshelf` | USER | 내 서재 |

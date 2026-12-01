@@ -23,7 +23,9 @@
         </table>
         <label for="method">결제 수단</label>
         <select id="method" name="method">
-            <option th:each="m : ${methods}" th:value="${m}" th:text="${m.name() == 'MOCK'} ? '테스트 결제(Mock PG)' : ${m}" th:selected="${m.name() == 'MOCK'}">MOCK</option>
+            <option th:each="m, stat : ${methods}" th:value="${m}"
+                    th:text="${m.name() == 'MOCK'} ? '테스트 결제(Mock PG)' : (${m.name() == 'KAKAOPAY'} ? '카카오페이' : ${m})"
+                    th:selected="${stat.first}">MOCK</option>
         </select>
         <label for="memberCouponId">쿠폰</label>
         <select id="memberCouponId" name="memberCouponId">

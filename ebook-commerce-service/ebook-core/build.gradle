@@ -31,6 +31,8 @@ dependencies {
 	api 'org.springframework.ai:spring-ai-pgvector-store'
 	api 'org.springframework.ai:spring-ai-starter-model-ollama'
 	runtimeOnly 'org.postgresql:postgresql'
+	// 카카오페이 결제 API 호출(RestClient). 결제 승인은 회원 앱이, 환불(결제 취소)은 두 앱이 모두 하므로 core에 둡니다.
+	api 'org.springframework.boot:spring-boot-starter-restclient'
 	// 비밀번호 해시(BCrypt)는 user, admin 앱이 함께 쓰므로 core에 둡니다. 웹 보안 기능은 포함하지 않습니다.
 	api 'org.springframework.security:spring-security-crypto'
 
@@ -42,6 +44,8 @@ dependencies {
 
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
+	// 카카오페이 대신 실제 HTTP로 응답하는 가짜 서버. 정상, 거절, 오류, 지연을 재현합니다.
+	testImplementation 'org.wiremock:wiremock-standalone:3.13.2'
 
 	// user, admin 모듈 테스트에서도 같은 Oracle 컨테이너 설정을 쓰도록 testFixtures로 공유합니다.
 	testFixturesApi 'org.springframework.boot:spring-boot-test'

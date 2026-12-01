@@ -1,10 +1,13 @@
 package com.ryu.ebook.global.aop;
 
+import com.ryu.ebook.global.metrics.ShopMetrics;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -17,6 +20,18 @@ import org.springframework.stereotype.Component;
 @Component
 public class ExecutionTimeAspect {
 
+    private final ShopMetrics metrics;
+
+    @Autowired
+    public ExecutionTimeAspect(ShopMetrics metrics) {
+        this.metrics = metrics;
+    }
+
+    // 지표 없이 로그만 남깁니다(스프링 컨텍스트 없는 테스트용).
+    public ExecutionTimeAspect() {
+        this.metrics = null;
+    }
+
     @Around("@annotation(logExecutionTime)")
     public Object measure(ProceedingJoinPoint joinPoint, LogExecutionTime logExecutionTime) throws Throwable {
         long startedAt = System.nanoTime();
@@ -28,8 +43,13 @@ public class ExecutionTimeAspect {
             // 예외를 삼키지 않습니다. 호출한 쪽의 처리(트랜잭션 롤백, 오류 응답)가 그대로 동작해야 합니다.
             throw e;
         } finally {
-            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+            long elapsedNanos = System.nanoTime() - startedAt;
+            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
             String method = joinPoint.getSignature().toShortString();
+            // 같은 측정값을 지표로도 남깁니다. 로그는 한 건씩 보기 좋고, 지표는 평균과 분포를 보기 좋습니다.
+            if (metrics != null) {
+                metrics.externalCall(method, failure == null, Duration.ofNanos(elapsedNanos));
+            }
             if (failure != null) {
                 log.warn("execution failed. method={}, elapsedMs={}, cause={}", method, elapsedMillis, failure);
             } else if (elapsedMillis >= logExecutionTime.slowMillis()) {

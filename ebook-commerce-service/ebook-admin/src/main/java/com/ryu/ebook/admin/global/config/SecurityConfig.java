@@ -48,6 +48,8 @@ public class SecurityConfig {
         return http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/login", "/css/**", "/error").permitAll()
+                        // 상태 확인은 로그인 없이 부를 수 있습니다. 지표(/actuator/prometheus 등)는 아래 규칙대로 관리자만 봅니다.
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .formLogin(form -> form
                         .loginPage("/admin/login")

@@ -7,6 +7,9 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
+	// 상태 확인(/actuator/health)과 지표(/actuator/prometheus). Prometheus가 읽어 갈 수 있는 형식으로 내보냅니다.
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 	// 로그인 세션을 톰캣 메모리가 아니라 Redis에 둡니다(Spring Session). 앱을 여러 대 띄우거나 재시작해도 로그인이 유지됩니다.
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.springframework.boot:spring-boot-starter-session-data-redis'

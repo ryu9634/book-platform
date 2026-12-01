@@ -76,6 +76,19 @@ class SecurityConfigTest {
     }
 
     @Test
+    @DisplayName("상태 확인은 로그인 없이 통과시키고, 지표는 비로그인이면 로그인 화면으로, 일반 회원이면 403으로 막는다")
+    void 액추에이터_상태는공개_지표는관리자만() throws Exception {
+        // 이 테스트에는 Actuator 엔드포인트가 올라오지 않아, 권한 검사를 통과한 요청은 404가 됩니다.
+        mockMvc.perform(get("/actuator/health")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/login"));
+        mockMvc.perform(get("/actuator/prometheus").with(user(loginMember("plain-password"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("아이디와 비밀번호가 맞으면 로그인하고 홈으로 보낸다")
     void 로그인_올바른비밀번호_성공() throws Exception {
         // given

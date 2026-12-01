@@ -13,6 +13,7 @@ import com.ryu.ebook.ebook.search.SearchUnavailableException;
 import com.ryu.ebook.ebook.vector.EbookVectorClient;
 import com.ryu.ebook.global.exception.BusinessException;
 import com.ryu.ebook.global.exception.ErrorCode;
+import com.ryu.ebook.global.metrics.ShopMetrics;
 import com.ryu.ebook.user.ebook.dto.CategoryOption;
 import com.ryu.ebook.user.ebook.dto.EbookDetailResponse;
 import com.ryu.ebook.user.ebook.dto.EbookSort;
@@ -56,6 +57,7 @@ public class EbookQueryService {
     private final EbookSearchClient ebookSearchClient;
     private final EbookSearchProperties searchProperties;
     private final EbookVectorClient ebookVectorClient;
+    private final ShopMetrics metrics;
 
     /**
      * 전자책 목록과 검색.
@@ -76,6 +78,7 @@ public class EbookQueryService {
             try {
                 return searchWithEngine(keyword, categoryId, sort, pageable);
             } catch (SearchUnavailableException e) {
+                metrics.searchFallback("keyword");
                 log.warn("search engine unavailable. fallback to database. cause={}", e.getMessage());
             }
         }
@@ -152,6 +155,7 @@ public class EbookQueryService {
             EbookSearchCondition condition = new EbookSearchCondition(keyword, categoryId, statuses, true, false);
             return ebookSearchClient.search(condition, 0, size).ebookIds();
         } catch (SearchUnavailableException e) {
+            metrics.searchFallback("keyword");
             log.warn("search engine unavailable. cause={}", e.getMessage());
             return null;
         }
@@ -169,6 +173,7 @@ public class EbookQueryService {
                     .map(Ebook::getId).collect(Collectors.toSet());
             return ids.stream().filter(inCategory::contains).limit(size).toList();
         } catch (SearchUnavailableException e) {
+            metrics.searchFallback("vector");
             log.warn("vector search unavailable. cause={}", e.getMessage());
             return null;
         }

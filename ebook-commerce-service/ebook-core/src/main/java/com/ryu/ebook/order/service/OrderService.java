@@ -11,6 +11,7 @@ import com.ryu.ebook.ebook.domain.Ebook;
 import com.ryu.ebook.ebook.repository.EbookRepository;
 import com.ryu.ebook.global.exception.BusinessException;
 import com.ryu.ebook.global.exception.ErrorCode;
+import com.ryu.ebook.global.metrics.ShopMetrics;
 import com.ryu.ebook.order.domain.OrderStatus;
 import com.ryu.ebook.order.domain.Orders;
 import com.ryu.ebook.order.repository.OrdersRepository;
@@ -48,6 +49,7 @@ public class OrderService {
     private final CartRepository cartRepository;
     private final CouponRepository couponRepository;
     private final MemberCouponRepository memberCouponRepository;
+    private final ShopMetrics metrics;
     private final Clock clock;
 
     // 주문 전 확인용: 판매 중이고 아직 보유하지 않은 전자책만 주문할 수 있습니다.
@@ -112,6 +114,7 @@ public class OrderService {
         paymentRepository.save(Payment.ready(order.getId(), method == null ? PaymentMethod.MOCK : method,
                 order.getPaidAmount()));
         cartRepository.findByMemberId(memberId).ifPresent(cart -> cart.removeEbooks(ebooks.stream().map(Ebook::getId).toList()));
+        metrics.orderCreated((method == null ? PaymentMethod.MOCK : method).name(), memberCouponId != null);
         log.info("order created. orderNo={}, memberId={}, amount={}", orderNo, memberId, order.getPaidAmount());
         return orderNo;
     }

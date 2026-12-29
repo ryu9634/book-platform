@@ -44,16 +44,18 @@
     </div>
 
     <h2 th:text="|소장 자료 (대출 가능 ${book.availableCount()} / ${#lists.size(book.copies)})|">소장 자료</h2>
-    <p th:if="${#lists.isEmpty(book.copies)}">소장 자료가 없습니다.</p>
-    <table th:unless="${#lists.isEmpty(book.copies)}" class="table">
-        <thead><tr><th>바코드</th><th>상태</th></tr></thead>
-        <tbody>
-        <tr th:each="copy : ${book.copies}">
-            <td th:text="${copy.barcode}">LIB-000001-001</td>
-            <td th:text="${copy.statusLabel()}">대출 가능</td>
-        </tr>
-        </tbody>
-    </table>
+    <p th:if="${#lists.isEmpty(book.copies)}" class="empty">소장 자료가 없습니다.</p>
+    <div class="table-wrap">
+        <table th:unless="${#lists.isEmpty(book.copies)}" class="table">
+            <thead><tr><th>바코드</th><th>상태</th></tr></thead>
+            <tbody>
+            <tr th:each="copy : ${book.copies}">
+                <td th:text="${copy.barcode}">LIB-000001-001</td>
+                <td th:text="${copy.statusLabel()}">대출 가능</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
     <a th:href="@{/books}">목록으로</a>
 </section>
 </body>

@@ -37,9 +37,9 @@
     </div>
     <p class="description" th:if="${ebook.description()}" th:text="${ebook.description()}">소개</p>
 
-    <h2 th:text="|리뷰 ${reviewSummary.count()}개 · 평균 ★ ${reviewSummary.averageText()}|">리뷰</h2>
-    <a th:if="${canWriteReview}" class="button secondary" th:href="@{/ebooks/{id}/reviews/new(id=${ebook.id()})}">리뷰 쓰기</a>
-    <p th:if="${#lists.isEmpty(reviews)}" class="muted">아직 리뷰가 없습니다.</p>
+    <h2 th:text="${reviewSummary.count() > 0} ? |리뷰 ${reviewSummary.count()}개 · 평균 ★ ${reviewSummary.averageText()}| : '리뷰'">리뷰</h2>
+    <a th:if="${canWriteReview}" class="button secondary small" th:href="@{/ebooks/{id}/reviews/new(id=${ebook.id()})}">리뷰 쓰기</a>
+    <p th:if="${#lists.isEmpty(reviews)}" class="empty">아직 리뷰가 없습니다.</p>
     <ul class="reviews">
         <li th:each="r : ${reviews}">
             <strong th:text="${'★'.repeat(r.rating())}">★★★★★</strong>

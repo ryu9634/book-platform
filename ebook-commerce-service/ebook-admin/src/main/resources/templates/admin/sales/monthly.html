@@ -18,29 +18,33 @@
         <li><strong th:text="${sales.total().itemCount()}">0</strong><span>판매 권수</span></li>
     </ul>
     <h2>분류별</h2>
-    <p th:if="${#lists.isEmpty(sales.byCategory())}">매출이 없습니다.</p>
-    <table th:unless="${#lists.isEmpty(sales.byCategory())}" class="table">
-        <thead><tr><th>분류</th><th>매출</th><th>판매 권수</th></tr></thead>
-        <tbody>
-        <tr th:each="row : ${sales.byCategory()}">
-            <td th:text="${row.name()}">분류</td>
-            <td th:text="|${#numbers.formatInteger(row.amount(), 1, 'COMMA')}원|">0원</td>
-            <td th:text="${row.count()}">0</td>
-        </tr>
-        </tbody>
-    </table>
+    <p th:if="${#lists.isEmpty(sales.byCategory())}" class="empty">매출이 없습니다.</p>
+    <div class="table-wrap">
+        <table th:unless="${#lists.isEmpty(sales.byCategory())}" class="table">
+            <thead><tr><th>분류</th><th>매출</th><th>판매 권수</th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${sales.byCategory()}">
+                <td th:text="${row.name()}">분류</td>
+                <td th:text="|${#numbers.formatInteger(row.amount(), 1, 'COMMA')}원|">0원</td>
+                <td th:text="${row.count()}">0</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
     <h2>상위 전자책</h2>
-    <table th:unless="${#lists.isEmpty(sales.topEbooks())}" class="table">
-        <thead><tr><th>순위</th><th>전자책</th><th>판매 권수</th><th>매출</th></tr></thead>
-        <tbody>
-        <tr th:each="row, stat : ${sales.topEbooks()}">
-            <td th:text="${stat.count}">1</td>
-            <td th:text="${row.name()}">제목</td>
-            <td th:text="${row.count()}">0</td>
-            <td th:text="|${#numbers.formatInteger(row.amount(), 1, 'COMMA')}원|">0원</td>
-        </tr>
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table th:unless="${#lists.isEmpty(sales.topEbooks())}" class="table">
+            <thead><tr><th>순위</th><th>전자책</th><th>판매 권수</th><th>매출</th></tr></thead>
+            <tbody>
+            <tr th:each="row, stat : ${sales.topEbooks()}">
+                <td th:text="${stat.count}">1</td>
+                <td th:text="${row.name()}">제목</td>
+                <td th:text="${row.count()}">0</td>
+                <td th:text="|${#numbers.formatInteger(row.amount(), 1, 'COMMA')}원|">0원</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
 </section>
 </body>
 </html>

@@ -8,19 +8,21 @@
 <section layout:fragment="content" class="medium">
     <h1>주문서</h1>
     <form th:action="@{/orders}" method="post" class="form">
-        <table class="table">
-            <thead><tr><th>전자책</th><th>정가</th><th>판매가</th></tr></thead>
-            <tbody>
-            <tr th:each="line : ${checkout.lines()}">
-                <td>
-                    <span th:text="${line.title()}">제목</span>
-                    <input type="hidden" name="ebookIds" th:value="${line.ebookId()}">
-                </td>
-                <td class="strike" th:text="|${#numbers.formatInteger(line.price(), 1, 'COMMA')}원|">10,000원</td>
-                <td th:text="|${#numbers.formatInteger(line.salePrice(), 1, 'COMMA')}원|">9,000원</td>
-            </tr>
-            </tbody>
-        </table>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>전자책</th><th>정가</th><th>판매가</th></tr></thead>
+                <tbody>
+                <tr th:each="line : ${checkout.lines()}">
+                    <td>
+                        <span th:text="${line.title()}">제목</span>
+                        <input type="hidden" name="ebookIds" th:value="${line.ebookId()}">
+                    </td>
+                    <td class="strike" th:text="|${#numbers.formatInteger(line.price(), 1, 'COMMA')}원|">10,000원</td>
+                    <td th:text="|${#numbers.formatInteger(line.salePrice(), 1, 'COMMA')}원|">9,000원</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
         <label for="method">결제 수단</label>
         <select id="method" name="method">
             <option th:each="m, stat : ${methods}" th:value="${m}"

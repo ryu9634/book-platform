@@ -27,17 +27,19 @@
     </form>
 
     <h2>변경 이력</h2>
-    <p th:if="${historyPage.totalElements == 0}" class="muted">아직 고친 적이 없습니다.</p>
-    <table class="table" th:if="${historyPage.totalElements > 0}">
-        <thead><tr><th>바뀐 시각</th><th>고친 관리자</th><th>바뀌기 전 본문</th></tr></thead>
-        <tbody>
-        <tr th:each="history : ${historyPage.content}">
-            <td th:text="${#temporals.format(history.createdAt(), 'yyyy-MM-dd HH:mm')}">2026-11-08 10:00</td>
-            <td th:text="${history.changedBy()}">1</td>
-            <td><pre class="chat-text" th:text="${history.content()}">이전 본문</pre></td>
-        </tr>
-        </tbody>
-    </table>
+    <p th:if="${historyPage.totalElements == 0}" class="empty">아직 고친 적이 없습니다.</p>
+    <div class="table-wrap">
+        <table class="table" th:if="${historyPage.totalElements > 0}">
+            <thead><tr><th>바뀐 시각</th><th>고친 관리자</th><th>바뀌기 전 본문</th></tr></thead>
+            <tbody>
+            <tr th:each="history : ${historyPage.content}">
+                <td th:text="${#temporals.format(history.createdAt(), 'yyyy-MM-dd HH:mm')}">2026-11-08 10:00</td>
+                <td th:text="${history.changedBy()}">1</td>
+                <td><pre class="chat-text" th:text="${history.content()}">이전 본문</pre></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
     <nav class="pager" th:if="${historyPage.totalPages > 1}">
         <a th:if="${historyPage.hasPrevious()}"
            th:href="@{/admin/chat-prompts/{id}(id=${prompt.id()}, page=${historyPage.number - 1})}">이전</a>

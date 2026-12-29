@@ -22,7 +22,7 @@
     <th:block th:if="${status.hasDeadLetters()}">
         <p class="hint">여러 번 다시 시도해도 처리하지 못한 이벤트가 있습니다. 검색 엔진이나 임베딩 모델 같은 실패 원인을 먼저 고친 뒤 다시 보내세요. 원인이 그대로면 다시 여기에 쌓입니다.</p>
         <form th:action="@{/admin/events/dead-letters/replay}" method="post" class="inline">
-            <button type="submit">실패한 이벤트 다시 보내기</button>
+            <button type="submit" class="button">실패한 이벤트 다시 보내기</button>
         </form>
     </th:block>
 </section>

@@ -36,7 +36,7 @@
         <input type="number" th:field="*{issueLimit}" min="1">
         <p class="field-error" th:errors="*{issueLimit}"></p>
         <button type="submit" class="button">만들기</button>
-        <a th:href="@{/admin/coupons}">취소</a>
+        <a class="form-cancel" th:href="@{/admin/coupons}">취소</a>
     </form>
 </section>
 </body>

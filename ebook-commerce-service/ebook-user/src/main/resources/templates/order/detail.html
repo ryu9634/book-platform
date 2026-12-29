@@ -17,27 +17,29 @@
             <dt>쿠폰 할인</dt><dd th:text="|-${#numbers.formatInteger(order.discountAmount(), 1, 'COMMA')}원|">-3,000원</dd>
         </th:block>
         <dt>결제 금액</dt><dd th:text="|${#numbers.formatInteger(order.paidAmount(), 1, 'COMMA')}원|">9,000원</dd>
-        <dt>결제</dt><dd th:text="|${order.paymentMethod()} / ${order.paymentStatus()}|">MOCK / APPROVED</dd>
+        <dt>결제</dt><dd th:text="|${ {'MOCK':'테스트 결제','KAKAOPAY':'카카오페이','CARD':'카드','POINT':'포인트'}[order.paymentMethod()?.name()] } · ${ {'READY':'결제 대기','APPROVED':'승인','FAILED':'실패','CANCELED':'취소'}[order.paymentStatus()?.name()] }|">테스트 결제 · 승인</dd>
         <th:block th:if="${order.failReason()}"><dt>실패 사유</dt><dd th:text="${order.failReason()}">사유</dd></th:block>
     </dl>
-    <table class="table">
-        <thead><tr><th>전자책</th><th>금액</th><th>상태</th><th></th></tr></thead>
-        <tbody>
-        <tr th:each="item : ${order.items()}">
-            <td><a th:href="@{/ebooks/{id}(id=${item.ebookId()})}" th:text="${item.title()}">제목</a></td>
-            <td>
-                <span th:text="|${#numbers.formatInteger(item.paidAmount(), 1, 'COMMA')}원|">9,000원</span>
-                <span th:if="${item.paidAmount() != item.price()}" class="strike" th:text="|${#numbers.formatInteger(item.price(), 1, 'COMMA')}원|">12,000원</span>
-            </td>
-            <td th:text="${item.status().name() == 'REFUNDED'} ? '환불 완료' : '-'">-</td>
-            <td class="row-actions">
-                <form th:if="${item.refundable()}" th:action="@{/orders/{no}/items/{id}/refund(no=${order.orderNo()}, id=${item.orderItemId()})}" method="post" class="inline">
-                    <button type="submit" class="link">환불 요청</button>
-                </form>
-            </td>
-        </tr>
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>전자책</th><th>금액</th><th>상태</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="item : ${order.items()}">
+                <td><a th:href="@{/ebooks/{id}(id=${item.ebookId()})}" th:text="${item.title()}">제목</a></td>
+                <td>
+                    <span th:text="|${#numbers.formatInteger(item.paidAmount(), 1, 'COMMA')}원|">9,000원</span>
+                    <span th:if="${item.paidAmount() != item.price()}" class="strike" th:text="|${#numbers.formatInteger(item.price(), 1, 'COMMA')}원|">12,000원</span>
+                </td>
+                <td th:text="${item.status().name() == 'REFUNDED'} ? '환불 완료' : '-'">-</td>
+                <td class="row-actions">
+                    <form th:if="${item.refundable()}" th:action="@{/orders/{no}/items/{id}/refund(no=${order.orderNo()}, id=${item.orderItemId()})}" method="post" class="inline">
+                        <button type="submit" class="link">환불 요청</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
     <div class="actions" th:if="${order.pending()}">
         <a class="button" th:href="@{/orders/{no}/payment(no=${order.orderNo()})}">결제하기</a>
         <form th:action="@{/orders/{no}/cancel(no=${order.orderNo()})}" method="post" class="inline">

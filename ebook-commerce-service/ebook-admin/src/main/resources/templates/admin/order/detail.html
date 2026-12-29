@@ -11,21 +11,23 @@
     <h1 th:text="|주문 ${detail.orderNo()}|">주문</h1>
     <dl class="detail">
         <dt>회원</dt><dd th:text="${detail.memberLabel()}">회원</dd>
-        <dt>상태</dt><dd th:text="${detail.status()}">PAID</dd>
+        <dt>상태</dt><dd th:text="${ {'PENDING':'결제 대기','PAID':'결제 완료','CANCELED':'주문 취소','REFUNDED':'환불 완료'}[detail.status().name()] }">결제 완료</dd>
         <dt>금액</dt><dd th:text="|${#numbers.formatInteger(detail.paidAmount(), 1, 'COMMA')}원|">0원</dd>
         <dt>결제</dt><dd th:text="${detail.paymentLabel()}">결제</dd>
     </dl>
-    <table class="table">
-        <thead><tr><th>전자책</th><th>금액</th><th>상태</th></tr></thead>
-        <tbody>
-        <tr th:each="item : ${detail.items()}">
-            <td th:text="${item.title()}">제목</td>
-            <td th:text="|${#numbers.formatInteger(item.price(), 1, 'COMMA')}원|">0원</td>
-            <td th:text="${item.status()}">ORDERED</td>
-        </tr>
-        </tbody>
-    </table>
-    <form th:if="${detail.refundable()}" th:action="@{/admin/orders/{no}/refund(no=${detail.orderNo()})}" method="post">
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>전자책</th><th>금액</th><th>상태</th></tr></thead>
+            <tbody>
+            <tr th:each="item : ${detail.items()}">
+                <td th:text="${item.title()}">제목</td>
+                <td th:text="|${#numbers.formatInteger(item.price(), 1, 'COMMA')}원|">0원</td>
+                <td th:text="${item.status().name() == 'REFUNDED'} ? '환불 완료' : '-'">-</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <form th:if="${detail.refundable()}" th:action="@{/admin/orders/{no}/refund(no=${detail.orderNo()})}" method="post" class="actions">
         <button type="submit" class="button">남은 항목 모두 환불 (강제 환불)</button>
     </form>
     <a th:href="@{/admin/orders}">주문 목록</a>

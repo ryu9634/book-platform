@@ -22,29 +22,33 @@
         <input type="text" name="keyword" th:value="${keyword}" placeholder="제목, 저자">
         <button type="submit">검색</button>
     </form>
-    <form th:action="@{/admin/ebooks/reindex}" method="post" class="inline">
-        <button type="submit" class="link">검색 색인 다시 만들기</button>
-        <span class="hint">회원 화면의 검색 결과가 실제와 다를 때 누릅니다.</span>
-    </form>
-    <form th:action="@{/admin/ebooks/reindex-vectors}" method="post" class="inline">
-        <button type="submit" class="link">챗봇 추천용 임베딩 다시 만들기</button>
-        <span class="hint">전자책마다 임베딩 모델을 부르므로 시간이 걸립니다.</span>
-    </form>
-    <p th:if="${page.totalElements == 0}">등록된 전자책이 없습니다.</p>
-    <table th:unless="${page.totalElements == 0}" class="table">
-        <thead><tr><th>ID</th><th>제목</th><th>저자</th><th>판매가</th><th>상태</th><th>판매 수</th><th>본문</th></tr></thead>
-        <tbody>
-        <tr th:each="e : ${page.content}">
-            <td th:text="${e.id()}">1</td>
-            <td><a th:href="@{/admin/ebooks/{id}(id=${e.id()})}" th:text="${e.title()}">제목</a></td>
-            <td th:text="${e.author()}">저자</td>
-            <td th:text="|${#numbers.formatInteger(e.salePrice(), 1, 'COMMA')}원|">0원</td>
-            <td th:text="${e.statusLabel()}">판매 중</td>
-            <td th:text="${e.salesCount()}">0</td>
-            <td th:text="${e.hasFile()} ? |${e.pageCount()}쪽| : '없음'">없음</td>
-        </tr>
-        </tbody>
-    </table>
+    <div class="tools">
+        <form th:action="@{/admin/ebooks/reindex}" method="post">
+            <button type="submit" class="link">검색 색인 다시 만들기</button>
+            <span class="hint">회원 화면의 검색 결과가 실제와 다를 때 누릅니다.</span>
+        </form>
+        <form th:action="@{/admin/ebooks/reindex-vectors}" method="post">
+            <button type="submit" class="link">챗봇 추천용 임베딩 다시 만들기</button>
+            <span class="hint">전자책마다 임베딩 모델을 부르므로 시간이 걸립니다.</span>
+        </form>
+    </div>
+    <p th:if="${page.totalElements == 0}" class="empty">등록된 전자책이 없습니다.</p>
+    <div class="table-wrap">
+        <table th:unless="${page.totalElements == 0}" class="table">
+            <thead><tr><th>ID</th><th>제목</th><th>저자</th><th>판매가</th><th>상태</th><th>판매 수</th><th>본문</th></tr></thead>
+            <tbody>
+            <tr th:each="e : ${page.content}">
+                <td th:text="${e.id()}">1</td>
+                <td><a th:href="@{/admin/ebooks/{id}(id=${e.id()})}" th:text="${e.title()}">제목</a></td>
+                <td th:text="${e.author()}">저자</td>
+                <td th:text="|${#numbers.formatInteger(e.salePrice(), 1, 'COMMA')}원|">0원</td>
+                <td th:text="${e.statusLabel()}">판매 중</td>
+                <td th:text="${e.salesCount()}">0</td>
+                <td th:text="${e.hasFile()} ? |${e.pageCount()}쪽| : '없음'">없음</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
     <nav class="pager" th:if="${page.totalPages > 1}">
         <a th:if="${page.hasPrevious()}" th:href="@{/admin/ebooks(page=${page.number - 1}, status=${status}, keyword=${keyword})}">이전</a>
         <span th:text="|${page.number + 1} / ${page.totalPages}|">1 / 1</span>

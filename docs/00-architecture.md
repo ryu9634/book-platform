@@ -17,6 +17,7 @@
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+- 위 그림은 앱과 DB만 나타냅니다. Redis와 Elasticsearch는 두 서비스가 함께 쓰고, Kafka, pgvector, Ollama는 ebook 서비스만 씁니다(5절).
 - 서비스마다 회원용(user)과 관리자용(admin) 앱을 따로 띄웁니다. 포트, 배포, Security 설정이 서로 독립적입니다.
   관리자 포트(9xxx)는 운영 환경에서 사내망이나 VPN에서만 열어 외부 노출을 막는 것을 전제로 합니다.
 - 같은 서비스의 user, admin 앱은 같은 스키마를 쓰고 core 모듈(엔티티, Repository, 마이그레이션)을 공유합니다.
@@ -25,8 +26,8 @@
 - 두 서비스(library, ebook)는 DB를 공유하지 않고 회원 테이블도 각자 가집니다. 서로 필요한 정보는 공개 API로만 주고받습니다.
   - 지금 있는 서비스 간 호출은 하나입니다: ebook 회원 앱 → library 회원 앱 `GET /api/v1/books/popular` (아래 6절)
 - 로컬 개발 방식은 두 가지입니다.
-  - 기능 개발: Oracle만 Docker로 띄우고(`docker compose up -d`) 앱은 IDE나 `bootRun`으로 실행합니다.
-  - 전체 실행: `docker compose --profile app up -d --build`로 Oracle과 앱 4개를 모두 컨테이너로 띄웁니다.
+  - 기능 개발: 인프라(Oracle, Redis, Elasticsearch, Kafka, pgvector, Ollama)만 Docker로 띄우고(`docker compose up -d`) 앱은 IDE나 `bootRun`으로 실행합니다.
+  - 전체 실행: `docker compose --profile app up -d --build`로 인프라와 앱 4개를 모두 컨테이너로 띄웁니다.
 - 앱 이미지는 서비스마다 Dockerfile 하나로 만들고 `MODULE` 빌드 인자로 user, admin을 구분합니다.
   - 멀티 스테이지 빌드: JDK로 jar를 만들고 실행 이미지에는 JRE와 jar 계층만 담습니다.
   - 계층형 jar: 의존성과 코드 계층을 나눠 코드만 바뀌면 의존성 계층을 재사용합니다.

@@ -16,7 +16,7 @@
         </form>
     </div>
     <h2>신착 도서</h2>
-    <p th:if="${#lists.isEmpty(newArrivals)}">아직 등록된 도서가 없습니다.</p>
+    <p th:if="${#lists.isEmpty(newArrivals)}" class="empty">아직 등록된 도서가 없습니다.</p>
     <ul class="cards">
         <!-- th:replace가 th:each보다 먼저 실행되므로 반복은 바깥 블록에 둡니다. -->
         <th:block th:each="book : ${newArrivals}">

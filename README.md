@@ -13,7 +13,7 @@
 |---|---|
 | 구성 | 독립 서비스 2개 · 실행 앱 4개(회원/관리자) · Gradle 멀티모듈 모노레포 |
 | 규모 | 테이블 29개 · 자바 클래스 390여 개 · 화면 템플릿 51개 · REST API(Swagger 문서화) |
-| 테스트 | 테스트 메서드 517개. 단위 테스트와 실제 Oracle·Redis·Elasticsearch·Kafka·pgvector 컨테이너를 쓰는 통합 테스트를 PR마다 실행 |
+| 테스트 | 테스트 메서드 519개. 단위 테스트와 실제 Oracle·Redis·Elasticsearch·Kafka·pgvector 컨테이너를 쓰는 통합 테스트를 PR마다 실행 |
 | 주요 기술 | Java 21 · Spring Boot 4.1 · JPA · Oracle · Redis · Kafka · Elasticsearch · Spring AI · Thymeleaf |
 
 **바로 가기**: [화면](#화면) · [핵심 구현](#핵심-구현) · [기술 스택](#기술-스택) · [테스트](#테스트) · [실행](#실행) · [설계 문서](#문서)
